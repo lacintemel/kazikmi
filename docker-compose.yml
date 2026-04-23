@@ -1,0 +1,91 @@
+version: "3.9"
+
+services:
+  # ── PostgreSQL ──────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: kazikmi_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kazikmi
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: changeme
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis ───────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: kazikmi_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Celery Worker ───────────────────────────────────────────
+  celery-worker:
+    build: .
+    container_name: kazikmi_worker
+    command: >
+      celery -A kazikmi.queue.broker worker
+      --loglevel=info
+      --concurrency=4
+      --queues=scraping,processing,ml
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: .env
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+
+  # ── Celery Beat (Scheduler) ────────────────────────────────
+  celery-beat:
+    build: .
+    container_name: kazikmi_beat
+    command: >
+      celery -A kazikmi.queue.broker beat
+      --loglevel=info
+      --schedule=/tmp/celerybeat-schedule
+    depends_on:
+      redis:
+        condition: service_healthy
+    env_file: .env
+    volumes:
+      - ./src:/app/src
+
+  # ── FastAPI App ─────────────────────────────────────────────
+  api:
+    build: .
+    container_name: kazikmi_api
+    command: uvicorn kazikmi.api.app:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: .env
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+
+volumes:
+  pgdata:
+  redisdata:
