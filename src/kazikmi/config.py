@@ -1,0 +1,129 @@
+"""
+Application configuration via environment variables.
+
+All settings are loaded from .env or environment variables.
+Pydantic Settings provides validation and type coercion.
+"""
+
+from pathlib import Path
+from functools import lru_cache
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class DatabaseSettings(BaseSettings):
+    """PostgreSQL connection configuration."""
+
+    model_config = SettingsConfigDict(env_prefix="DATABASE_")
+
+    url: str = "postgresql+psycopg://postgres:changeme@localhost:5432/kazikmi"
+    pool_size: int = Field(default=10, ge=1, le=100)
+    max_overflow: int = Field(default=20, ge=0, le=100)
+    echo: bool = False  # SQL logging
+
+
+class RedisSettings(BaseSettings):
+    """Redis connection configuration."""
+
+    model_config = SettingsConfigDict(env_prefix="REDIS_")
+
+    url: str = "redis://localhost:6379/0"
+
+
+class CelerySettings(BaseSettings):
+    """Celery task queue configuration."""
+
+    model_config = SettingsConfigDict(env_prefix="CELERY_")
+
+    broker_url: str = "redis://localhost:6379/1"
+    result_backend: str = "redis://localhost:6379/2"
+
+
+class ScrapeSettings(BaseSettings):
+    """Scraping rate limits and behavior."""
+
+    model_config = SettingsConfigDict(env_prefix="SCRAPE_")
+
+    rate_limit: float = Field(default=1.0, ge=0.1, le=10.0, description="Requests per second")
+    max_concurrent: int = Field(default=5, ge=1, le=50)
+    page_delay_min: float = Field(default=2.0, ge=0.5)
+    page_delay_max: float = Field(default=5.0, ge=1.0)
+    max_pages_per_run: int = Field(default=500, ge=1)
+    request_timeout: int = Field(default=15, ge=5, le=60)
+    max_retries: int = Field(default=3, ge=1, le=10)
+
+    # User agents for rotation
+    user_agents: list[str] = [
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0",
+    ]
+
+    @field_validator("page_delay_max")
+    @classmethod
+    def delay_max_gte_min(cls, v: float, info) -> float:
+        min_val = info.data.get("page_delay_min", 2.0)
+        if v < min_val:
+            raise ValueError(f"page_delay_max ({v}) must be >= page_delay_min ({min_val})")
+        return v
+
+
+class MLSettings(BaseSettings):
+    """Machine learning model configuration."""
+
+    model_config = SettingsConfigDict(env_prefix="ML_")
+
+    artifacts_dir: Path = Path("./src/kazikmi/ml/models")
+    current_model_version: str = "v1"
+    confidence_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+    fair_band_base_pct: float = Field(default=10.0, description="Base ± percentage for 'fair' verdict")
+
+
+class APISettings(BaseSettings):
+    """FastAPI server configuration."""
+
+    model_config = SettingsConfigDict(env_prefix="API_")
+
+    host: str = "0.0.0.0"
+    port: int = Field(default=8000, ge=1024, le=65535)
+    debug: bool = False
+
+
+class LogSettings(BaseSettings):
+    """Logging configuration."""
+
+    model_config = SettingsConfigDict(env_prefix="LOG_")
+
+    level: str = "INFO"
+    format: str = "json"  # "json" or "console"
+
+
+class Settings(BaseSettings):
+    """Root settings container — aggregates all sub-settings."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    database: DatabaseSettings = DatabaseSettings()
+    redis: RedisSettings = RedisSettings()
+    celery: CelerySettings = CelerySettings()
+    scrape: ScrapeSettings = ScrapeSettings()
+    ml: MLSettings = MLSettings()
+    api: APISettings = APISettings()
+    log: LogSettings = LogSettings()
+
+    # Project paths
+    project_root: Path = Path(__file__).resolve().parent.parent.parent
+    data_dir: Path = Path(__file__).resolve().parent.parent.parent / "data"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Singleton settings instance — cached after first call."""
+    return Settings()

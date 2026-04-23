@@ -1,0 +1,130 @@
+"""
+Pydantic schemas for API request and response models.
+
+Defines the contract between the API and its consumers.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field, HttpUrl
+
+
+# ── Request Schemas ──────────────────────────────────────────
+
+class AnalyzeRequest(BaseModel):
+    """Request to analyze a listing URL."""
+    url: str = Field(..., description="Listing URL to analyze")
+
+
+class ListingFilterRequest(BaseModel):
+    """Filters for listing search."""
+    brand: str | None = None
+    model: str | None = None
+    year_min: int | None = None
+    year_max: int | None = None
+    price_min: int | None = None
+    price_max: int | None = None
+    city: str | None = None
+    segment: str | None = None
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=20, ge=1, le=100)
+
+
+# ── Response Schemas ─────────────────────────────────────────
+
+class ListingDetail(BaseModel):
+    """Detailed listing information."""
+    id: int
+    external_id: str
+    url: str
+    raw_title: str
+    brand: str | None = None
+    model: str | None = None
+    package: str | None = None
+    year: int
+    km: int | None = None
+    fuel_type: str | None = None
+    transmission: str | None = None
+    traction: str | None = None
+    engine_cc: int | None = None
+    engine_hp: int | None = None
+    body_type: str | None = None
+    color: str | None = None
+    price: int
+    city: str | None = None
+    district: str | None = None
+    damage_level: int = 0
+    seller_type: str | None = None
+    status: str = "active"
+    quality_score: float | None = None
+    first_seen_at: datetime | None = None
+
+
+class ValuationResult(BaseModel):
+    """ML valuation prediction result."""
+    predicted_price: int
+    actual_price: int
+    deviation_pct: float = Field(description="+15.3 means 15.3% overpriced")
+    verdict: Literal["underpriced", "fair", "overpriced"]
+    confidence: float = Field(ge=0.0, le=1.0)
+    lower_bound: int
+    upper_bound: int
+    explanation: list[str] = Field(default_factory=list, description="Human-readable reasons (EN)")
+    explanation_tr: list[str] = Field(default_factory=list, description="Human-readable reasons (TR)")
+    shap_factors: list[dict] = Field(default_factory=list, description="Top SHAP feature contributions")
+
+
+class AlternativeDetail(BaseModel):
+    """A recommended alternative listing."""
+    listing_id: int
+    url: str | None = None
+    title: str | None = None
+    price: int
+    year: int
+    km: int | None = None
+    city: str | None = None
+    damage_level: int = 0
+    recommendation_score: float
+    score_breakdown: dict
+    why: str  # Human-readable reason
+
+
+class MarketContext(BaseModel):
+    """Market context information for the listing."""
+    segment: str | None = None
+    segment_label: str | None = None
+    peer_count: int = 0
+    segment_median_price: int | None = None
+    segment_price_range: tuple[int, int] | None = None
+    model_median_price: int | None = None
+    model_listing_count: int = 0
+
+
+class AnalysisResponse(BaseModel):
+    """Full analysis response combining all components."""
+    listing: ListingDetail
+    valuation: ValuationResult
+    same_vehicle_alternatives: list[AlternativeDetail] = Field(default_factory=list)
+    cross_vehicle_alternatives: list[AlternativeDetail] = Field(default_factory=list)
+    market_context: MarketContext
+    analyzed_at: datetime = Field(default_factory=datetime.now)
+
+
+class HealthResponse(BaseModel):
+    """Health check response."""
+    status: str = "healthy"
+    version: str
+    database: str = "unknown"
+    redis: str = "unknown"
+    model_version: str | None = None
+    timestamp: datetime = Field(default_factory=datetime.now)
+
+
+class ErrorResponse(BaseModel):
+    """Standard error response."""
+    error: str
+    detail: str | None = None
+    code: str | None = None
