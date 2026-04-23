@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Environment
+.env
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# ML model artifacts (large binary files)
+src/kazikmi/ml/models/*/
+
+# Database
+*.db
+*.sqlite3
+
+# Logs
+*.log
+
+# Docker volumes
+pgdata/
+redisdata/
+
+# Old files (to be removed)
+package-lock.json
