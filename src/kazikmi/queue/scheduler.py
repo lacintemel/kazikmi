@@ -1,0 +1,46 @@
+"""
+Celery Beat scheduler — periodic task scheduling.
+
+Defines the schedule for recurring data collection, feature computation,
+model retraining, and cache refresh tasks.
+"""
+
+from celery.schedules import crontab
+
+from kazikmi.queue.broker import app
+
+# Periodic task schedule
+app.conf.beat_schedule = {
+    # ── Data Collection ──────────────────────────────────────────
+    "crawl-all-segments-daily": {
+        "task": "kazikmi.queue.tasks.crawl_segment",
+        "schedule": crontab(hour=3, minute=0),  # 3:00 AM daily
+        "kwargs": {"max_pages": 100},
+        "options": {"queue": "scraping"},
+    },
+    "crawl-popular-brands-twice-daily": {
+        "task": "kazikmi.queue.tasks.crawl_segment",
+        "schedule": crontab(hour="9,18", minute=0),  # 9 AM and 6 PM
+        "kwargs": {
+            "filters": {"price_min": 200000, "price_max": 5000000},
+            "max_pages": 50,
+        },
+        "options": {"queue": "scraping"},
+    },
+
+    # ── Feature Computation ────────────────────────────────────
+    "recompute-features-daily": {
+        "task": "kazikmi.queue.tasks.compute_features",
+        "schedule": crontab(hour=5, minute=0),  # 5:00 AM daily, after crawl
+        "kwargs": {"listing_id": -1},  # -1 = batch all pending
+        "options": {"queue": "ml"},
+    },
+
+    # ── ML Predictions ─────────────────────────────────────────
+    "run-predictions-daily": {
+        "task": "kazikmi.queue.tasks.run_predictions",
+        "schedule": crontab(hour=6, minute=0),  # 6:00 AM daily, after features
+        "kwargs": {"listing_ids": []},  # Empty = all unpredicted
+        "options": {"queue": "ml"},
+    },
+}
