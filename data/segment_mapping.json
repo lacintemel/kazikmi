@@ -1,0 +1,235 @@
+{
+    "segments": {
+        "sedan_economy": {
+            "label": "Economy Sedan",
+            "models": [
+                "Fiat:Egea",
+                "Renault:Megane",
+                "Hyundai:Elantra",
+                "Toyota:Corolla",
+                "Honda:Civic",
+                "Kia:Cerato",
+                "Peugeot:301",
+                "Citroën:C-Elysée",
+                "Dacia:Logan",
+                "Skoda:Rapid"
+            ],
+            "price_range_typical": [400000, 1800000]
+        },
+        "sedan_c": {
+            "label": "C-Segment Sedan",
+            "models": [
+                "BMW:3 Serisi",
+                "Mercedes-Benz:C Serisi",
+                "Audi:A4",
+                "Volvo:S60",
+                "Lexus:IS",
+                "Alfa Romeo:Giulia",
+                "Jaguar:XE"
+            ],
+            "price_range_typical": [800000, 3500000]
+        },
+        "sedan_d": {
+            "label": "D-Segment Sedan",
+            "models": [
+                "BMW:5 Serisi",
+                "Mercedes-Benz:E Serisi",
+                "Audi:A6",
+                "Volvo:S90",
+                "Lexus:GS",
+                "Jaguar:XF",
+                "Maserati:Ghibli"
+            ],
+            "price_range_typical": [1500000, 6000000]
+        },
+        "sedan_luxury": {
+            "label": "Luxury Sedan",
+            "models": [
+                "BMW:7 Serisi",
+                "Mercedes-Benz:S Serisi",
+                "Audi:A8",
+                "Porsche:Panamera",
+                "Lexus:LS",
+                "Maserati:Quattroporte"
+            ],
+            "price_range_typical": [3000000, 15000000]
+        },
+        "hatchback_b": {
+            "label": "B-Segment Hatchback",
+            "models": [
+                "Volkswagen:Polo",
+                "Renault:Clio",
+                "Peugeot:208",
+                "Toyota:Yaris",
+                "Ford:Fiesta",
+                "Hyundai:i20",
+                "Kia:Rio",
+                "Citroën:C3",
+                "Opel:Corsa",
+                "Seat:Ibiza",
+                "Skoda:Fabia",
+                "Dacia:Sandero"
+            ],
+            "price_range_typical": [300000, 1200000]
+        },
+        "hatchback_c": {
+            "label": "C-Segment Hatchback",
+            "models": [
+                "Volkswagen:Golf",
+                "Ford:Focus",
+                "Peugeot:308",
+                "Hyundai:i30",
+                "Kia:Ceed",
+                "Renault:Megane HB",
+                "Toyota:Corolla HB",
+                "Opel:Astra",
+                "Seat:Leon",
+                "Skoda:Octavia",
+                "Mazda:3"
+            ],
+            "price_range_typical": [500000, 2000000]
+        },
+        "suv_subcompact": {
+            "label": "Subcompact SUV",
+            "models": [
+                "Renault:Captur",
+                "Peugeot:2008",
+                "Ford:Puma",
+                "Hyundai:Bayon",
+                "Hyundai:Kona",
+                "Kia:Stonic",
+                "Toyota:C-HR",
+                "Citroën:C3 Aircross",
+                "Opel:Crossland",
+                "Seat:Arona",
+                "Skoda:Kamiq",
+                "Nissan:Juke",
+                "Mazda:CX-3",
+                "Dacia:Duster"
+            ],
+            "price_range_typical": [400000, 1800000]
+        },
+        "suv_compact": {
+            "label": "Compact SUV",
+            "models": [
+                "BMW:X1",
+                "Audi:Q3",
+                "Mercedes-Benz:GLA",
+                "Volvo:XC40",
+                "Cupra:Formentor",
+                "Mini:Countryman",
+                "Lexus:UX"
+            ],
+            "price_range_typical": [700000, 2500000]
+        },
+        "suv_mid": {
+            "label": "Mid-Size SUV",
+            "models": [
+                "BMW:X3",
+                "Audi:Q5",
+                "Mercedes-Benz:GLC",
+                "Volvo:XC60",
+                "Toyota:RAV4",
+                "Lexus:NX",
+                "Jaguar:F-Pace",
+                "Alfa Romeo:Stelvio",
+                "Jeep:Compass",
+                "Mazda:CX-5",
+                "Hyundai:Tucson",
+                "Kia:Sportage",
+                "Ford:Kuga",
+                "Peugeot:3008",
+                "Togg:T10X"
+            ],
+            "price_range_typical": [1000000, 4000000]
+        },
+        "suv_large": {
+            "label": "Large SUV",
+            "models": [
+                "BMW:X5",
+                "Audi:Q7",
+                "Mercedes-Benz:GLE",
+                "Volvo:XC90",
+                "Lexus:RX",
+                "Porsche:Cayenne",
+                "Jeep:Grand Cherokee",
+                "Toyota:Land Cruiser"
+            ],
+            "price_range_typical": [2500000, 12000000]
+        },
+        "suv_luxury": {
+            "label": "Luxury SUV",
+            "models": [
+                "BMW:X7",
+                "Audi:Q8",
+                "Mercedes-Benz:GLS",
+                "Range Rover:Sport",
+                "Range Rover:Vogue",
+                "Porsche:Cayenne Coupe",
+                "Maserati:Levante",
+                "Lamborghini:Urus"
+            ],
+            "price_range_typical": [4000000, 25000000]
+        },
+        "pickup": {
+            "label": "Pickup Truck",
+            "models": [
+                "Ford:Ranger",
+                "Toyota:Hilux",
+                "Mitsubishi:L200",
+                "Nissan:Navara",
+                "Isuzu:D-Max",
+                "Volkswagen:Amarok",
+                "Fiat:Fullback"
+            ],
+            "price_range_typical": [800000, 3500000]
+        },
+        "minivan": {
+            "label": "Minivan / MPV",
+            "models": [
+                "Volkswagen:Caddy",
+                "Ford:Tourneo Connect",
+                "Peugeot:Rifter",
+                "Citroën:Berlingo",
+                "Renault:Kangoo",
+                "Fiat:Doblo",
+                "Opel:Combo"
+            ],
+            "price_range_typical": [500000, 2000000]
+        },
+        "coupe_sports": {
+            "label": "Coupe / Sports",
+            "models": [
+                "BMW:4 Serisi",
+                "BMW:Z4",
+                "Mercedes-Benz:CLA",
+                "Audi:TT",
+                "Porsche:911",
+                "Porsche:718",
+                "Jaguar:F-Type",
+                "Ford:Mustang",
+                "Toyota:Supra",
+                "Mazda:MX-5"
+            ],
+            "price_range_typical": [800000, 15000000]
+        },
+        "electric": {
+            "label": "Electric Vehicle",
+            "models": [
+                "Tesla:Model 3",
+                "Tesla:Model Y",
+                "Tesla:Model S",
+                "BMW:iX",
+                "BMW:i4",
+                "Mercedes-Benz:EQC",
+                "Audi:e-tron",
+                "Volvo:XC40 Recharge",
+                "Hyundai:Ioniq 5",
+                "Kia:EV6",
+                "BYD:Atto 3",
+                "Togg:T10X"
+            ],
+            "price_range_typical": [800000, 8000000]
+        }
+    }
+}
