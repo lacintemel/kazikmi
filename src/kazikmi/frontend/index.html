@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="KazikMi — Yapay zeka destekli araç fiyat analizi. İlan linkini yapıştırın, aracın gerçek değerini öğrenin.">
+    <title>KazikMi — Bu Araba Kazık Mı?</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔍</text></svg>">
+</head>
+<body>
+    <!-- Background Effects -->
+    <div class="bg-grid"></div>
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+
+    <!-- Header -->
+    <header class="header">
+        <div class="container header-inner">
+            <a href="/" class="logo">
+                <div class="logo-icon">🔍</div>
+                <span class="logo-text">KazikMi</span>
+            </a>
+            <div class="header-stats" id="headerStats">
+                <div class="stat-badge">
+                    <span class="dot"></span>
+                    <span id="statActive">—</span> aktif ilan
+                </div>
+                <div class="stat-badge">
+                    <span>📊</span>
+                    <span>Kalite: <strong id="statQuality">—</strong></span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        <!-- Hero Section -->
+        <section class="hero">
+            <div class="container">
+                <h1>Bu Araba <span class="gradient">Kazık Mı?</span></h1>
+                <p>İlan linkini yapıştırın, yapay zeka ile aracın gerçek piyasa değerini analiz edelim.</p>
+
+                <!-- Search Box -->
+                <div class="search-box">
+                    <div class="search-input-wrapper">
+                        <span class="search-icon">🔗</span>
+                        <input
+                            type="url"
+                            id="urlInput"
+                            class="search-input"
+                            placeholder="https://www.market.example/ilan/..."
+                            autocomplete="off"
+                            spellcheck="false"
+                        >
+                        <button id="analyzeBtn" class="search-btn" onclick="analyzeUrl()">
+                            Analiz Et
+                        </button>
+                    </div>
+                    <p class="search-hint">
+                        Örn: market.example ilan sayfasının linkini yapıştırın
+                        &nbsp;·&nbsp;
+                        <a href="#" onclick="loadDemo(); return false;" style="color: var(--accent-hover); text-decoration: underline; cursor: pointer;">
+                            🎯 Demo ile dene
+                        </a>
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Error Alert -->
+        <div class="container">
+            <div class="error-card" id="errorCard">
+                <span class="error-icon">⚠️</span>
+                <span class="error-text" id="errorText"></span>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <section class="results container" id="resultsSection">
+
+            <!-- Row 1: Listing Details + Verdict -->
+            <div class="grid-2">
+                <!-- Listing Details -->
+                <div class="card" id="detailCard">
+                    <div class="card-header">
+                        <div class="card-icon" style="background: var(--blue-bg); color: var(--blue);">🚗</div>
+                        <div>
+                            <div class="card-title" id="listingTitle">—</div>
+                            <div class="card-subtitle" id="listingSubtitle">İlan Detayları</div>
+                        </div>
+                    </div>
+                    <div id="listingDetails"></div>
+                </div>
+
+                <!-- Verdict -->
+                <div class="card verdict-card" id="verdictCard">
+                    <div class="card-header">
+                        <div class="card-icon" style="background: var(--accent-glow); color: var(--accent);">📊</div>
+                        <div>
+                            <div class="card-title">Fiyat Değerlendirmesi</div>
+                            <div class="card-subtitle">AI Analiz Sonucu</div>
+                        </div>
+                    </div>
+                    <div id="verdictContent">
+                        <div class="price-big" id="verdictPrice">—</div>
+                        <div id="verdictBadge"></div>
+                        <div class="gauge-bar">
+                            <div class="gauge-fill" id="verdictGauge" style="width: 0%"></div>
+                        </div>
+                        <div class="confidence-text" id="verdictConfidence"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Row 2: NLP Signals + Damage -->
+            <div class="grid-2">
+                <!-- NLP Signals -->
+                <div class="card" id="nlpCard">
+                    <div class="card-header">
+                        <div class="card-icon" style="background: var(--green-bg); color: var(--green);">📋</div>
+                        <div>
+                            <div class="card-title">İlan Analizi</div>
+                            <div class="card-subtitle">Açıklamadan çıkarılan sinyaller</div>
+                        </div>
+                    </div>
+                    <div class="signals-grid" id="signalsGrid"></div>
+                    <div style="margin-top: 16px;">
+                        <div class="detail-row">
+                            <span class="detail-label">Güven Skoru</span>
+                            <span class="detail-value" id="trustScore">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Damage -->
+                <div class="card" id="damageCard">
+                    <div class="card-header">
+                        <div class="card-icon" style="background: var(--yellow-bg); color: var(--yellow);">🛡️</div>
+                        <div>
+                            <div class="card-title">Hasar Durumu</div>
+                            <div class="card-subtitle">Tespit edilen hasar seviyesi</div>
+                        </div>
+                    </div>
+                    <div class="damage-meter" id="damageMeter"></div>
+                    <div class="detail-value" id="damageLabel" style="text-align:center; margin-top: 8px;">—</div>
+                </div>
+            </div>
+
+            <!-- Row 3: Alternatives -->
+            <div class="card" id="altCard" style="margin-bottom: 20px;">
+                <div class="card-header">
+                    <div class="card-icon" style="background: rgba(139, 92, 246, 0.1); color: #a78bfa;">🔄</div>
+                    <div>
+                        <div class="card-title">Alternatif Öneriler</div>
+                        <div class="card-subtitle">Benzer araçlar ve fiyat karşılaştırması</div>
+                    </div>
+                </div>
+                <div id="altList">
+                    <p style="color: var(--text-muted); font-size: 14px;">ML modeli eğitildikten sonra alternatif öneriler burada görünecek.</p>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p>KazikMi v0.1.0 — AI-Powered Vehicle Price Analysis</p>
+        </div>
+    </footer>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -6,16 +6,22 @@ Entry point for the API server:
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from kazikmi import __version__
 from kazikmi.api.routes import analyze, health, listings
 from kazikmi.db import dispose_engine
 
 logger = structlog.get_logger()
+
+# Frontend directory (relative to this package)
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
 
 @asynccontextmanager
@@ -50,7 +56,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Register routers
+# Register API routers
 app.include_router(health.router, tags=["Health"])
 app.include_router(analyze.router, prefix="/api/v1", tags=["Analysis"])
 app.include_router(listings.router, prefix="/api/v1", tags=["Listings"])
+
+# ── Frontend: Serve static files and SPA ───────────────────
+app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
+
+
+@app.get("/", include_in_schema=False)
+async def serve_frontend():
+    """Serve the main frontend page."""
+    return FileResponse(str(FRONTEND_DIR / "index.html"))
+

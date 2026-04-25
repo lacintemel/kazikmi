@@ -8,14 +8,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies
+# Copy source code BEFORE install (needed for editable install)
 COPY pyproject.toml .
-RUN pip install --no-cache-dir -e ".[dev]"
-
-# Copy source code
 COPY src/ src/
 COPY data/ data/
 COPY alembic.ini .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -e ".[dev]"
 
 # Default command
 CMD ["uvicorn", "kazikmi.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
