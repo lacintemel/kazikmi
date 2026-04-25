@@ -3,10 +3,15 @@ Async HTTP scraper with retry logic, proxy rotation, and rate limiting.
 
 Handles the actual HTTP requests for fetching listing pages.
 Separated from parsing to isolate network concerns from HTML extraction.
+
+Strategy:
+  1. Try fast httpx request first
+  2. If blocked (403/CAPTCHA) → fall back to Playwright headless browser
 """
 
 import random
 from dataclasses import dataclass, field
+from typing import Any
 
 import httpx
 import structlog
@@ -41,10 +46,13 @@ class Scraper:
     - User-Agent rotation
     - Exponential backoff on transient failures
     - Response validation (detects blocks/CAPTCHAs)
+    - Automatic fallback to headless browser on 403/block
     """
 
     rate_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(rate=1.0, capacity=5))
+    use_browser: bool = field(default=False)
     _client: httpx.AsyncClient | None = field(init=False, default=None)
+    _browser_scraper: Any = field(init=False, default=None)
 
     async def _get_client(self) -> httpx.AsyncClient:
         """Lazy-init the httpx client with connection pooling."""
@@ -74,15 +82,9 @@ class Scraper:
             "Connection": "keep-alive",
         }
 
-    @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=2, min=2, max=30),
-        retry=retry_if_exception_type((httpx.TransportError, httpx.TimeoutException)),
-        reraise=True,
-    )
     async def fetch(self, url: str) -> str:
         """
-        Fetch a URL with rate limiting, retry, and response validation.
+        Fetch a URL — tries httpx first, falls back to browser on block.
 
         Returns the HTML body as string.
 
@@ -90,10 +92,34 @@ class Scraper:
             ScrapingError: After all retries exhausted.
             BlockedError: If the response indicates a CAPTCHA/ban.
         """
+        if self.use_browser:
+            return await self._fetch_with_browser(url)
+
+        try:
+            return await self._fetch_with_httpx(url)
+        except (BlockedError, httpx.HTTPStatusError) as e:
+            error_str = str(e)
+            if "403" in error_str or isinstance(e, BlockedError):
+                logger.warning(
+                    "scraper.httpx_blocked, falling back to browser",
+                    url=url,
+                    error=error_str,
+                )
+                return await self._fetch_with_browser(url)
+            raise
+
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=2, min=2, max=30),
+        retry=retry_if_exception_type((httpx.TransportError, httpx.TimeoutException)),
+        reraise=True,
+    )
+    async def _fetch_with_httpx(self, url: str) -> str:
+        """Fast path: httpx HTTP client."""
         await self.rate_limiter.acquire()
 
         client = await self._get_client()
-        log = logger.bind(url=url)
+        log = logger.bind(url=url, method="httpx")
 
         try:
             response = await client.get(url, headers=self._random_headers())
@@ -127,6 +153,27 @@ class Scraper:
             log.warning("scraper.transport_error", error=str(e))
             raise
 
+    async def _fetch_with_browser(self, url: str) -> str:
+        """Slow path: Playwright headless browser (bypasses bot protection)."""
+        log = logger.bind(url=url, method="playwright")
+        log.info("scraper.browser_fallback")
+
+        try:
+            from kazikmi.ingestion.browser_scraper import BrowserScraper
+
+            if self._browser_scraper is None:
+                self._browser_scraper = BrowserScraper()
+
+            html = await self._browser_scraper.fetch(url)
+            log.info("scraper.browser_success", length=len(html))
+            return html
+
+        except ImportError:
+            log.error("scraper.playwright_not_installed")
+            raise ScrapingError(
+                "Playwright is not installed. Run: pip install playwright && playwright install chromium"
+            )
+
     def _is_blocked(self, html: str) -> bool:
         """
         Detect if the response is a CAPTCHA/block page instead of real content.
@@ -148,7 +195,10 @@ class Scraper:
         return any(marker in html_lower for marker in block_markers)
 
     async def close(self) -> None:
-        """Cleanly shut down the HTTP client."""
+        """Cleanly shut down the HTTP client and browser."""
         if self._client is not None:
             await self._client.aclose()
             self._client = None
+        if self._browser_scraper is not None:
+            await self._browser_scraper.close()
+            self._browser_scraper = None
