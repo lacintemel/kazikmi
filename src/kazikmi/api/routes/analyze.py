@@ -69,6 +69,12 @@ async def analyze_listing(
         await scraper.close()
 
     except ScrapingError as e:
+        error_msg = str(e)
+        if "login" in error_msg.lower() or "giriş" in error_msg.lower():
+            raise HTTPException(
+                status_code=502,
+                detail="İlan detayları için giriş gerekli. .env dosyasına SCRAPE_MARKETPLACE_EMAIL ve SCRAPE_MARKETPLACE_PASSWORD ekleyip container'ı yeniden başlatın."
+            )
         raise HTTPException(status_code=502, detail=f"İlan sayfası alınamadı: {e}")
     except ParsingError as e:
         raise HTTPException(status_code=422, detail=f"İlan verisi ayrıştırılamadı: {e}")
@@ -78,7 +84,7 @@ async def analyze_listing(
         if "403" in error_msg:
             raise HTTPException(
                 status_code=502,
-                detail="market.example erişimi engelledi (403). Site bot koruması aktif. Demo modu kullanabilirsiniz."
+                detail="market.example bot koruması aktif. Headless browser fallback denendi. .env'ye login bilgilerini ekleyin veya Demo modunu kullanın."
             )
         raise HTTPException(status_code=500, detail=f"Beklenmeyen hata: {error_msg}")
 
@@ -219,7 +225,7 @@ async def analyze_listing(
     )
 
 
-@router.get("/demo", response_model=AnalysisResponse)
+@router.get("/demo")
 async def demo_analysis():
     """
     Demo analysis with realistic mock data.
