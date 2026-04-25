@@ -34,11 +34,12 @@ async def health_check():
 
     # Check database
     try:
+        from sqlalchemy import text
         from kazikmi.db import get_engine
 
         engine = get_engine()
         async with engine.connect() as conn:
-            await conn.execute("SELECT 1")  # type: ignore
+            await conn.execute(text("SELECT 1"))
         db_status = "connected"
     except Exception as e:
         db_status = f"error: {e}"

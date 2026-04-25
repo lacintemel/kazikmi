@@ -69,9 +69,18 @@ async def analyze_listing(
         await scraper.close()
 
     except ScrapingError as e:
-        raise HTTPException(status_code=502, detail=f"Failed to fetch listing: {e}")
+        raise HTTPException(status_code=502, detail=f"İlan sayfası alınamadı: {e}")
     except ParsingError as e:
-        raise HTTPException(status_code=422, detail=f"Failed to parse listing: {e}")
+        raise HTTPException(status_code=422, detail=f"İlan verisi ayrıştırılamadı: {e}")
+    except Exception as e:
+        log.error("analyze.scrape_failed", error=str(e))
+        error_msg = str(e)
+        if "403" in error_msg:
+            raise HTTPException(
+                status_code=502,
+                detail="market.example erişimi engelledi (403). Site bot koruması aktif. Demo modu kullanabilirsiniz."
+            )
+        raise HTTPException(status_code=500, detail=f"Beklenmeyen hata: {error_msg}")
 
     # ── Step 3: Validate and Clean ──────────────────────────
     validated = validate_raw_listing(raw)
@@ -208,3 +217,161 @@ async def analyze_listing(
         cross_vehicle_alternatives=cross_alts,
         market_context=market_context,
     )
+
+
+@router.get("/demo", response_model=AnalysisResponse)
+async def demo_analysis():
+    """
+    Demo analysis with realistic mock data.
+
+    Use this to preview the full analysis UI when scraping
+    is blocked by market.example.
+    """
+    from datetime import datetime
+
+    listing = ListingDetail(
+        id=0,
+        external_id="demo-1234567890",
+        url="https://www.market.example/ilan/demo",
+        raw_title="BMW 3 Serisi 320i Sport Line 2021",
+        brand="BMW",
+        model="3 Serisi",
+        package="320i Sport Line",
+        year=2021,
+        km=45000,
+        fuel_type="Benzin",
+        transmission="Otomatik",
+        traction="Arkadan İtiş",
+        engine_cc=1998,
+        engine_hp=170,
+        body_type="Sedan",
+        color="Beyaz",
+        price=1_500_000,
+        city="İstanbul",
+        district="Kadıköy",
+        damage_level=0,
+        seller_type="Bireysel",
+        quality_score=0.92,
+    )
+
+    # Simulate NLP signals on the listing (not a schema field, 
+    # but we'll pass it via the frontend's data.listing path)
+    nlp_signals = {
+        "boyasız": True,
+        "tramersiz": True,
+        "garaj_arabası": True,
+        "ilk_sahibi": True,
+        "servis_bakımlı": True,
+        "full_donanım": True,
+        "kazasız": True,
+        "değişensiz": True,
+        "az_kullanılmış": False,
+        "orjinal": True,
+        "bakımlı": True,
+        "ağır_hasar": False,
+        "motor_arızası": False,
+        "hasarlı": False,
+        "sel_baskını": False,
+        "boya_var": False,
+        "değişen_var": False,
+        "lpg_var": False,
+        "çürük_var": False,
+        "takas_olur": False,
+        "acil_satılık": False,
+        "nakit_satılık": True,
+        "opsiyon_yok": False,
+        "trust_score": 0.95,
+    }
+
+    valuation = ValuationResult(
+        predicted_price=1_620_000,
+        actual_price=1_500_000,
+        deviation_pct=-7.4,
+        verdict="underpriced",
+        confidence=0.87,
+        lower_bound=1_480_000,
+        upper_bound=1_720_000,
+        explanation=[
+            "Price is 7.4% below predicted market value",
+            "Low mileage for age contributes positively",
+            "İstanbul location adds premium",
+        ],
+        explanation_tr=[
+            "Fiyat, tahmini piyasa değerinin %7.4 altında",
+            "Yaşına göre düşük kilometre pozitif katkı sağlıyor",
+            "İstanbul konumu fiyata prim ekliyor",
+        ],
+        shap_factors=[
+            {"feature": "km", "contribution": -0.08, "label": "Düşük km"},
+            {"feature": "year", "contribution": 0.05, "label": "2021 model"},
+            {"feature": "city", "contribution": 0.03, "label": "İstanbul"},
+        ],
+    )
+
+    same_alts = [
+        AlternativeDetail(
+            listing_id=101,
+            url="https://www.market.example/ilan/demo-alt-1",
+            title="BMW 320i Sport Line 2020",
+            price=1_350_000,
+            year=2020,
+            km=62000,
+            city="Ankara",
+            damage_level=0,
+            recommendation_score=0.78,
+            score_breakdown={"price": 0.2, "km": -0.1, "age": -0.15},
+            why="10% daha ucuz, 17.000 km fazla",
+        ),
+        AlternativeDetail(
+            listing_id=102,
+            url="https://www.market.example/ilan/demo-alt-2",
+            title="BMW 320i M Sport 2022",
+            price=1_750_000,
+            year=2022,
+            km=18000,
+            city="İzmir",
+            damage_level=0,
+            recommendation_score=0.65,
+            score_breakdown={"price": -0.15, "km": 0.3, "age": 0.1},
+            why="1 yaş yeni, 27.000 km az — %17 daha pahalı",
+        ),
+    ]
+
+    cross_alts = [
+        AlternativeDetail(
+            listing_id=201,
+            url="https://www.market.example/ilan/demo-alt-3",
+            title="Mercedes C180 AMG 2021",
+            price=1_480_000,
+            year=2021,
+            km=38000,
+            city="İstanbul",
+            damage_level=0,
+            recommendation_score=0.72,
+            score_breakdown={"price": 0.02, "km": 0.05, "segment": 0.1},
+            why="Aynı segment, %1 daha ucuz, 7.000 km az",
+        ),
+    ]
+
+    market_context = MarketContext(
+        segment="D-sedan",
+        segment_label="D Segmenti Sedan",
+        peer_count=156,
+        segment_median_price=1_580_000,
+        model_median_price=1_620_000,
+        model_listing_count=42,
+    )
+
+    # Build response with nlp_signals injected into listing dict
+    response = AnalysisResponse(
+        listing=listing,
+        valuation=valuation,
+        same_vehicle_alternatives=same_alts,
+        cross_vehicle_alternatives=cross_alts,
+        market_context=market_context,
+    )
+
+    # Inject nlp_signals into the serialized response
+    response_dict = response.model_dump()
+    response_dict["listing"]["nlp_signals"] = nlp_signals
+    return response_dict
