@@ -53,6 +53,14 @@ class ScrapeSettings(BaseSettings):
     request_timeout: int = Field(default=15, ge=5, le=60)
     max_retries: int = Field(default=3, ge=1, le=10)
 
+    # Marketplace login (optional — enables listing detail access)
+    marketplace_email: str | None = Field(default=None, description="market.example login email")
+    marketplace_password: str | None = Field(default=None, description="market.example login password")
+    cookie_path: Path = Field(
+        default=Path("./data/cookies.json"),
+        description="Path to persist session cookies",
+    )
+
     # User agents for rotation
     user_agents: list[str] = [
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
