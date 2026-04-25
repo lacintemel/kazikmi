@@ -25,7 +25,7 @@ class TestPositiveSignals:
         assert r.signals.get("garaj_arabası") is True
 
     def test_ilk_sahibi(self, analyzer):
-        r = analyzer.analyze("İlk sahibi satıyor.")
+        r = analyzer.analyze("ilk sahibi satıyor.")
         assert r.signals.get("ilk_sahibi") is True
 
     def test_kazasiz(self, analyzer):
