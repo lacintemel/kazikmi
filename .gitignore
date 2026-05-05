@@ -37,3 +37,7 @@ redisdata/
 
 # Old files (to be removed)
 package-lock.json
+
+# Scraper artifacts
+data/browser_profile/
+data/debug_snapshots/
