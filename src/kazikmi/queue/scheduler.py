@@ -5,6 +5,8 @@ Defines the schedule for recurring data collection, feature computation,
 model retraining, and cache refresh tasks.
 """
 
+from datetime import timedelta
+
 from celery.schedules import crontab
 
 from kazikmi.queue.broker import app
@@ -12,15 +14,15 @@ from kazikmi.queue.broker import app
 # Periodic task schedule
 app.conf.beat_schedule = {
     # ── Data Collection ──────────────────────────────────────────
-    "crawl-all-segments-daily": {
+    "crawl-all-segments-every-3-days": {
         "task": "kazikmi.queue.tasks.crawl_segment",
-        "schedule": crontab(hour=3, minute=0),  # 3:00 AM daily
+        "schedule": timedelta(days=3),
         "kwargs": {"max_pages": 100},
         "options": {"queue": "scraping"},
     },
-    "crawl-popular-brands-twice-daily": {
+    "crawl-popular-brands-every-3-days": {
         "task": "kazikmi.queue.tasks.crawl_segment",
-        "schedule": crontab(hour="9,18", minute=0),  # 9 AM and 6 PM
+        "schedule": timedelta(days=3),
         "kwargs": {
             "filters": {"price_min": 200000, "price_max": 5000000},
             "max_pages": 50,
