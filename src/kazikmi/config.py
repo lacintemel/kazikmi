@@ -5,8 +5,8 @@ All settings are loaded from .env or environment variables.
 Pydantic Settings provides validation and type coercion.
 """
 
-from pathlib import Path
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -100,6 +100,8 @@ class APISettings(BaseSettings):
     port: int = Field(default=8000, ge=1024, le=65535)
     debug: bool = False
     cors_origins: str = "http://localhost:8000,http://127.0.0.1:8000"
+    admin_api_key: str | None = None
+    analyze_requests_per_minute: int = Field(default=10, ge=1, le=1000)
 
 
 class LogSettings(BaseSettings):
@@ -109,6 +111,19 @@ class LogSettings(BaseSettings):
 
     level: str = "INFO"
     format: str = "json"  # "json" or "console"
+
+
+class NotificationSettings(BaseSettings):
+    """SMTP delivery for triggered price alerts."""
+
+    model_config = SettingsConfigDict(env_prefix="SMTP_")
+
+    host: str | None = None
+    port: int = Field(default=587, ge=1, le=65535)
+    username: str | None = None
+    password: str | None = None
+    from_email: str | None = None
+    use_tls: bool = True
 
 
 class Settings(BaseSettings):
@@ -127,6 +142,7 @@ class Settings(BaseSettings):
     ml: MLSettings = MLSettings()
     api: APISettings = APISettings()
     log: LogSettings = LogSettings()
+    notifications: NotificationSettings = NotificationSettings()
 
     # Project paths
     project_root: Path = Path(__file__).resolve().parent.parent.parent

@@ -17,6 +17,8 @@ kazikmi/
 │   │   ├── app.py
 │   │   ├── routes/
 │   │   │   ├── analyze.py          # Live URL analysis endpoint
+│   │   │   ├── product.py          # Feedback and price-alert endpoints
+│   │   │   ├── admin.py            # Protected operational overview
 │   │   │   ├── health.py
 │   │   │   └── listings.py
 │   │   └── schemas.py
@@ -42,6 +44,7 @@ kazikmi/
 │   │   ├── prediction.py
 │   │   ├── price_history.py
 │   │   └── vehicle.py
+│   │   └── operations.py            # Staging, runs, feedback and alerts
 │   ├── processing/
 │   │   ├── cleaner.py              # Scalar listing normalization
 │   │   ├── iqr_filter.py           # Market-baseline quartile filter
@@ -84,7 +87,7 @@ kazikmi/
 
 ## Current Implementation Status
 
-Already present:
+Implemented:
 - FastAPI app with `/api/v1/analyze`, `/api/v1/listings`, `/api/v1/stats`, and health routes.
 - Static frontend served by FastAPI with URL input, loading state, verdict UI, and alternatives UI.
 - Celery/Redis worker and beat configuration with scraping, processing, and ML queues.
@@ -92,9 +95,19 @@ Already present:
 - Nodriver browser scraper and Playwright stealth browser helper.
 - Multi-strategy listing parser, Pydantic validation, scalar cleaning, vehicle normalization, and NLP signals.
 - SQLAlchemy models/migration for vehicles, listings, listing features, predictions, price history, and recommendations.
-- Vehicle-focused feature engineering, CatBoost training/prediction scaffolding, and recommendation scoring.
+- Server-side marketplace allowlisting, redirect validation and analysis rate limiting.
+- Live comparable lookup with model-first, robust-median fallback valuation.
+- Leakage-safe model feature contract: the listing asking price and its derivatives are
+  excluded from training and inference inputs.
+- Full alternative listing details in live recommendation responses.
+- `raw_listings → batch clean → listings` trusted-data promotion flow.
+- Persistent rejected rows, pipeline runs, model registry and analysis audit events.
+- Working feature, prediction, training and price-alert Celery jobs.
+- Candidate models must beat a temporal model-median baseline before activation.
+- Local saved analyses and comparison UI, anonymous feedback and SMTP price alerts.
+- API-key protected operational overview.
 
-Added in this increment:
+Market cleaning includes:
 - `processing/iqr_filter.py` now supports production market cleaning:
   - conservative column-name standardization
   - localized numeric price/spec coercion
@@ -109,14 +122,12 @@ Added in this increment:
 - `scripts/clean_market_data.py` for CSV backfills and cron-style runs.
 - Celery background crawl schedules now run approximately every 3 days.
 
-Missing or incomplete:
-- `/api/v1/analyze` live-scrapes one URL correctly, but ML valuation is still a placeholder when no trained model is loaded.
-- Market median lookup is not yet integrated into the analysis response.
-- The new IQR cleaner is ready, but the current Celery pipeline still stores listings one-by-one; batch staging tables/tasks are needed before enforcing "clean before trusted insert" end-to-end.
-- Recommendation engines exist, but the API currently returns partial alternative details in the live path.
-- Feedback, admin review, scraping job history, removed outlier persistence, and model-run history tables/routes are not yet implemented.
-- The database is vehicle-first. Category-general raw/cleaned/outlier tables should be added in a migration before expanding to real estate, laptops, phones, and motorcycles.
-- Model training currently uses CatBoost artifacts. A Scikit-Learn baseline/model registry layer is still needed for the requested cross-category starting point.
+Deliberately deferred:
+- User accounts and cross-device saved analyses. Saved data is local until an authentication
+  and privacy model is selected.
+- Additional marketplaces and categories. Vehicle reliability should be measured in
+  production before generalizing schemas and feature contracts.
+- A human review UI for rejected rows; the audit data and admin summary are already present.
 
 ## Operational Commands
 

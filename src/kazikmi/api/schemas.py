@@ -9,8 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, HttpUrl
-
+from pydantic import BaseModel, ConfigDict, Field
 
 # ── Request Schemas ──────────────────────────────────────────
 
@@ -112,6 +111,7 @@ class AnalysisResponse(BaseModel):
     same_vehicle_alternatives: list[AlternativeDetail] = Field(default_factory=list)
     cross_vehicle_alternatives: list[AlternativeDetail] = Field(default_factory=list)
     market_context: MarketContext
+    analysis_id: int | None = None
     analyzed_at: datetime = Field(default_factory=datetime.now)
 
 
@@ -130,3 +130,38 @@ class ErrorResponse(BaseModel):
     error: str
     detail: str | None = None
     code: str | None = None
+
+
+class FeedbackRequest(BaseModel):
+    """Anonymous product feedback tied to a browser visitor ID."""
+
+    visitor_id: str = Field(min_length=8, max_length=64)
+    analysis_id: int | None = None
+    listing_url: str
+    useful: bool
+    expected_verdict: Literal["underpriced", "fair", "overpriced"] | None = None
+    rating: int | None = Field(default=None, ge=1, le=5)
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+class PriceAlertRequest(BaseModel):
+    """A requested threshold alert for one marketplace listing."""
+
+    visitor_id: str = Field(min_length=8, max_length=64)
+    listing_url: str
+    external_id: str | None = Field(default=None, max_length=80)
+    email: str = Field(min_length=5, max_length=320)
+    target_price: int = Field(gt=0, le=100_000_000)
+
+
+class PriceAlertResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    listing_url: str
+    email: str
+    target_price: int
+    last_seen_price: int | None = None
+    is_active: bool
+    triggered_at: datetime | None = None
+    created_at: datetime
