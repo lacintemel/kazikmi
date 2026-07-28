@@ -2,10 +2,11 @@
 Tests for kazikmi.ml.features module.
 """
 
-import pytest
-import pandas as pd
 import numpy as np
-from kazikmi.ml.features import FeatureEngine, FeatureConfig, CURRENT_YEAR
+import pandas as pd
+import pytest
+
+from kazikmi.ml.features import CURRENT_YEAR, FeatureEngine
 
 
 @pytest.fixture

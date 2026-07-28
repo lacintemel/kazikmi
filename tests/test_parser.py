@@ -3,13 +3,14 @@ Tests for kazikmi.ingestion.parser module.
 """
 
 import pytest
+
 from kazikmi.ingestion.parser import (
     CSSParsingStrategy,
     JsonLdParsingStrategy,
-    RegexFallbackStrategy,
     ListingParser,
     ParsingError,
     RawListingData,
+    RegexFallbackStrategy,
 )
 
 

@@ -3,6 +3,7 @@ Tests for kazikmi.processing.nlp_extractor module.
 """
 
 import pytest
+
 from kazikmi.processing.nlp_extractor import DescriptionAnalyzer
 
 

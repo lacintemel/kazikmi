@@ -8,17 +8,15 @@ Covers:
 - clean_listing (full pipeline)
 """
 
-import pytest
 from kazikmi.processing.cleaner import (
-    normalize_text,
-    clean_fuel_type,
-    clean_transmission,
-    clean_traction,
     clean_body_type,
     clean_city,
+    clean_fuel_type,
     clean_listing,
+    clean_traction,
+    clean_transmission,
+    normalize_text,
 )
-
 
 # ── normalize_text tests ─────────────────────────────────────
 

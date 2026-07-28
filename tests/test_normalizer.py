@@ -3,11 +3,11 @@ Tests for kazikmi.processing.normalizer module.
 """
 
 import pytest
+
 from kazikmi.processing.normalizer import (
-    VehicleNormalizer,
     BrandEntry,
     ModelEntry,
-    NormalizedVehicle,
+    VehicleNormalizer,
 )
 
 

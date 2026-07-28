@@ -10,12 +10,13 @@ Covers:
 """
 
 import pytest
+from pydantic import ValidationError
+
 from kazikmi.processing.validator import (
+    CURRENT_YEAR,
     ValidatedListing,
     clean_int,
-    CURRENT_YEAR,
 )
-
 
 # ── clean_int tests ─────────────────────────────────────────
 
@@ -75,7 +76,7 @@ class TestValidatedListing:
 
     def test_price_too_low_raises(self):
         """Price must be > 0."""
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             ValidatedListing(
                 external_id="123",
                 url="https://example.com",
@@ -86,7 +87,7 @@ class TestValidatedListing:
 
     def test_price_too_high_raises(self):
         """Price must be < 100_000_000."""
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             ValidatedListing(
                 external_id="123",
                 url="https://example.com",
@@ -97,7 +98,7 @@ class TestValidatedListing:
 
     def test_year_too_old_raises(self):
         """Year must be >= 1970."""
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             ValidatedListing(
                 external_id="123",
                 url="https://example.com",
@@ -108,7 +109,7 @@ class TestValidatedListing:
 
     def test_year_future_raises(self):
         """Year must be <= CURRENT_YEAR + 1."""
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             ValidatedListing(
                 external_id="123",
                 url="https://example.com",
