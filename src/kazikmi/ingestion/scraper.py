@@ -178,11 +178,11 @@ class Scraper:
             log.info("scraper.browser_success", length=len(html))
             return html
 
-        except ImportError:
+        except ImportError as exc:
             log.error("scraper.playwright_not_installed")
             raise ScrapingError(
                 "Playwright is not installed. Run: pip install playwright && playwright install chromium"
-            )
+            ) from exc
 
     def _is_blocked(self, html: str) -> bool:
         """

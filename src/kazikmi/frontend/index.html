@@ -162,6 +162,46 @@
                 </div>
             </div>
 
+            <div class="card product-actions" id="productActions">
+                <div class="card-header">
+                    <div class="card-icon" style="background: var(--accent-glow); color: var(--accent);">⭐</div>
+                    <div>
+                        <div class="card-title">Analizi Takip Et</div>
+                        <div class="card-subtitle">Kaydet, değerlendir veya fiyat düşünce haber al</div>
+                    </div>
+                </div>
+                <div class="action-row">
+                    <button class="secondary-btn" type="button" onclick="saveCurrentAnalysis()">Analizi Kaydet</button>
+                    <button class="secondary-btn" type="button" onclick="sendFeedback(true)">👍 Faydalı</button>
+                    <button class="secondary-btn" type="button" onclick="sendFeedback(false)">👎 Geliştirilmeli</button>
+                </div>
+                <form id="alertForm" class="alert-form" onsubmit="createPriceAlert(event)">
+                    <input id="alertEmail" type="email" placeholder="E-posta adresin" required>
+                    <input id="alertTarget" type="number" min="1" max="100000000" placeholder="Hedef fiyat (TL)" required>
+                    <button class="secondary-btn" type="submit">Fiyat Alarmı Kur</button>
+                </form>
+                <p class="action-status" id="actionStatus" aria-live="polite"></p>
+            </div>
+
+        </section>
+
+        <section class="container saved-section" id="savedSection">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon" style="background: var(--blue-bg); color: var(--blue);">📌</div>
+                    <div>
+                        <div class="card-title">Kayıtlı Analizler</div>
+                        <div class="card-subtitle">En fazla üç ilan seçerek yan yana karşılaştır</div>
+                    </div>
+                </div>
+                <div id="savedList" class="saved-list"></div>
+                <button class="secondary-btn" type="button" onclick="compareSelected()">Seçilenleri Karşılaştır</button>
+                <div id="comparisonTable" class="comparison-wrap"></div>
+            </div>
+            <div class="card alerts-card">
+                <div class="card-title">Aktif Fiyat Alarmları</div>
+                <div id="alertsList" class="saved-list"></div>
+            </div>
         </section>
     </main>
 
