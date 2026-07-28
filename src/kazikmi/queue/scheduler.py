@@ -51,4 +51,10 @@ app.conf.beat_schedule = {
         "kwargs": {"listing_ids": []},  # Empty = all unpredicted
         "options": {"queue": "ml"},
     },
+    "retrain-valuation-weekly": {
+        "task": "kazikmi.queue.tasks.train_valuation_model",
+        "schedule": crontab(hour=3, minute=0, day_of_week="sunday"),
+        "kwargs": {"minimum_rows": 100},
+        "options": {"queue": "ml"},
+    },
 }
