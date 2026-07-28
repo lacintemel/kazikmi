@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal, cast
 
 import structlog
 
@@ -19,7 +19,7 @@ class ValuationDecision:
     predicted_price: int
     actual_price: int
     deviation_pct: float
-    verdict: str
+    verdict: Literal["underpriced", "fair", "overpriced"]
     confidence: float
     lower_bound: int
     upper_bound: int
@@ -63,7 +63,9 @@ class ValuationService:
             predicted_price=result.predicted_price,
             actual_price=int(listing["price"]),
             deviation_pct=result.deviation_pct,
-            verdict=result.verdict,
+            verdict=cast(
+                Literal["underpriced", "fair", "overpriced"], result.verdict
+            ),
             confidence=result.confidence_score,
             lower_bound=result.lower_bound,
             upper_bound=result.upper_bound,
@@ -104,6 +106,7 @@ class ValuationService:
         confidence = max(0.0, min(0.85, peer_confidence * spread_confidence * quality))
 
         fair_band = get_settings().ml.fair_band_base_pct + (1.0 - confidence) * 15.0
+        verdict: Literal["underpriced", "fair", "overpriced"]
         if deviation < -fair_band:
             verdict = "underpriced"
         elif deviation > fair_band:
