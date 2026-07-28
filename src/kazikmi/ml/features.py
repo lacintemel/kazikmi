@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -26,7 +27,7 @@ CURRENT_MONTH = datetime.now().month
 
 # Feature columns for CatBoost training
 CATEGORICAL_FEATURES = [
-    "brand_id", "model_id", "fuel_type", "transmission",
+    "raw_brand", "raw_model", "raw_package", "fuel_type", "transmission",
     "traction", "body_type", "city", "segment",
     "seller_type", "damage_level",
 ]
@@ -111,7 +112,7 @@ class FeatureEngine:
         Returns:
             Dict with computed feature values
         """
-        features = {}
+        features: dict[str, Any] = {}
 
         # Core features
         features["vehicle_age"] = self._compute_vehicle_age(listing.get("year"))

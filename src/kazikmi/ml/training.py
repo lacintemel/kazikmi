@@ -30,7 +30,7 @@ from sklearn.metrics import (
 )
 
 from kazikmi.config import get_settings
-from kazikmi.ml.features import ALL_FEATURES, CATEGORICAL_FEATURES, NUMERICAL_FEATURES, TARGET
+from kazikmi.ml.features import ALL_FEATURES, CATEGORICAL_FEATURES, TARGET
 
 logger = structlog.get_logger()
 
@@ -46,6 +46,7 @@ class TrainingMetrics:
     within_10_pct: float # % of predictions within ±10% of actual
     within_15_pct: float # % of predictions within ±15% of actual
     sample_count: int
+    baseline_mape: float = 0.0
     segment_mapes: dict[str, float] = field(default_factory=dict)
 
 
@@ -184,6 +185,21 @@ class ValuationTrainer:
         predictions = main_model.predict(valid_df[available_features])
         metrics = self._compute_metrics(
             valid_df[TARGET].values, predictions, valid_df.get("segment")
+        )
+        global_median = float(train_df[TARGET].median())
+        baseline = np.full(len(valid_df), global_median, dtype=float)
+        baseline_group = "raw_model" if "raw_model" in train_df.columns else "model_id"
+        if baseline_group in train_df.columns and baseline_group in valid_df.columns:
+            model_medians = train_df.groupby(baseline_group)[TARGET].median()
+            baseline = (
+                valid_df[baseline_group]
+                .map(model_medians)
+                .fillna(global_median)
+                .to_numpy()
+            )
+        metrics.baseline_mape = round(
+            mean_absolute_percentage_error(valid_df[TARGET].values, baseline) * 100,
+            2,
         )
 
         logger.info(

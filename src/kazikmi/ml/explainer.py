@@ -9,6 +9,7 @@ into natural language reasons in Turkish.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
@@ -16,6 +17,9 @@ import shap
 import structlog
 
 from kazikmi.ml.training import TrainedModel
+
+if TYPE_CHECKING:
+    from kazikmi.ml.predictor import PredictionResult
 
 logger = structlog.get_logger()
 
@@ -117,7 +121,7 @@ class PredictionExplainer:
         self,
         listing: dict,
         feature_vector: pd.DataFrame,
-        prediction_result: "PredictionResult",  # type: ignore[name-defined]
+        prediction_result: PredictionResult,
         top_n: int = 5,
     ) -> Explanation:
         """

@@ -32,6 +32,9 @@ def listing_record(listing: Listing) -> dict[str, Any]:
         "km": listing.km,
         "brand_id": listing.brand_id,
         "model_id": listing.model_id,
+        "raw_brand": listing.raw_brand,
+        "raw_model": listing.raw_model,
+        "raw_package": listing.raw_package,
         "fuel_type": listing.fuel_type,
         "transmission": listing.transmission,
         "traction": listing.traction,
@@ -138,6 +141,23 @@ async def train_active_model(
     )
     try:
         trained = ValuationTrainer().train(frame, version=version)
+        if (
+            trained.metrics
+            and trained.metrics.baseline_mape > 0
+            and trained.metrics.mape >= trained.metrics.baseline_mape
+        ):
+            registry.status = "rejected"
+            registry.metrics = asdict(trained.metrics)
+            registry.feature_columns = trained.feature_columns
+            registry.sample_count = len(listings)
+            registry.error = "Candidate did not beat the temporal model-median baseline"
+            await session.flush()
+            return {
+                "status": registry.status,
+                "version": version,
+                "sample_count": len(listings),
+                "metrics": registry.metrics,
+            }
         artifact_path = ValuationTrainer().save(trained, version)
     except Exception as exc:
         registry.status = "failed"

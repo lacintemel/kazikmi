@@ -8,13 +8,14 @@ Produces predicted price, confidence score, and verdict (underpriced/fair/overpr
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd
 import structlog
 
 from kazikmi.config import get_settings
-from kazikmi.ml.features import CATEGORICAL_FEATURES, FeatureEngine
+from kazikmi.ml.features import FeatureEngine
 from kazikmi.ml.training import TrainedModel, ValuationTrainer
 
 logger = structlog.get_logger()
@@ -143,7 +144,7 @@ class Predictor:
 
     def _build_feature_vector(self, features: dict) -> pd.DataFrame:
         """Build a single-row DataFrame with features in the correct order."""
-        row = {}
+        row: dict[str, Any] = {}
         for col in self.model.feature_columns:
             val = features.get(col)
             if col in self.model.cat_features:

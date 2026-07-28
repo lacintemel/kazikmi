@@ -8,11 +8,15 @@ Records every observed price for a listing, enabling:
 """
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import BigInteger, ForeignKey, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from kazikmi.models import Base
+
+if TYPE_CHECKING:
+    from kazikmi.models.listing import Listing
 
 
 class PriceHistory(Base):
@@ -38,7 +42,7 @@ class PriceHistory(Base):
     )
 
     # Relationships
-    listing: Mapped["Listing"] = relationship(back_populates="price_history")  # type: ignore[name-defined]
+    listing: Mapped["Listing"] = relationship(back_populates="price_history")
 
     def __repr__(self) -> str:
         return (
