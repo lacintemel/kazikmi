@@ -52,6 +52,7 @@ class ScrapeSettings(BaseSettings):
     max_pages_per_run: int = Field(default=500, ge=1)
     request_timeout: int = Field(default=15, ge=5, le=60)
     max_retries: int = Field(default=3, ge=1, le=10)
+    allowed_hosts: str = "market.example"
 
     # Marketplace login (optional — enables listing detail access)
     marketplace_email: str | None = Field(default=None, description="market.example login email")
@@ -98,6 +99,7 @@ class APISettings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = Field(default=8000, ge=1024, le=65535)
     debug: bool = False
+    cors_origins: str = "http://localhost:8000,http://127.0.0.1:8000"
 
 
 class LogSettings(BaseSettings):
