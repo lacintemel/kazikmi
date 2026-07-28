@@ -13,7 +13,7 @@ All component scores are normalized to [-1, 1] before weighting.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 
 import structlog
@@ -51,6 +51,13 @@ class ScoredRecommendation:
     score: float
     breakdown: ScoreBreakdown
     reason: str  # Human-readable explanation
+    url: str | None = None
+    title: str | None = None
+    price: int = 0
+    year: int = 0
+    km: int | None = None
+    city: str | None = None
+    damage_level: int = 0
 
 
 # Default weights — calibrated for Turkish market priorities
@@ -155,6 +162,13 @@ class ValueScorer:
             score=round(breakdown.total, 4),
             breakdown=breakdown,
             reason=reason,
+            url=candidate.get("url"),
+            title=candidate.get("raw_title") or candidate.get("title"),
+            price=int(candidate.get("price") or 0),
+            year=int(candidate.get("year") or 0),
+            km=candidate.get("km"),
+            city=candidate.get("city"),
+            damage_level=int(candidate.get("damage_level") or 0),
         )
 
     def _generate_reason(

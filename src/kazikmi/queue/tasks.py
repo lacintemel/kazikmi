@@ -94,8 +94,8 @@ def scrape_listing(self, url: str):
                 external_id=raw_data.external_id,
             )
 
-            # Send to processing pipeline
-            process_listing.delay(raw_data.__dict__)
+            # Persist raw data first; trusted insertion happens after batch cleaning.
+            stage_listing.delay(raw_data.__dict__)
 
             return {"status": "parsed", "external_id": raw_data.external_id}
 
@@ -119,133 +119,74 @@ def scrape_listing(self, url: str):
 
 @app.task(
     bind=True,
+    name="kazikmi.queue.tasks.stage_listing",
+    queue="processing",
+    max_retries=2,
+)
+def stage_listing(self, raw_data: dict, pipeline_run_id: int | None = None):
+    """Write one parsed observation to the raw staging table."""
+
+    async def _stage():
+        from kazikmi.db import get_session_factory
+        from kazikmi.processing.pipeline import stage_raw_listing
+
+        factory = get_session_factory()
+        async with factory() as session:
+            staged = await stage_raw_listing(
+                session, raw_data, pipeline_run_id=pipeline_run_id
+            )
+            await session.commit()
+            return {"status": "staged", "staging_id": staged.id}
+
+    try:
+        return _run_async(_stage())
+    except Exception as exc:
+        logger.error("task.stage_listing.failed", error=str(exc))
+        raise self.retry(exc=exc, countdown=30)
+
+
+@app.task(
+    bind=True,
     name="kazikmi.queue.tasks.process_listing",
     queue="processing",
     max_retries=2,
 )
 def process_listing(self, raw_data: dict):
-    """
-    Full processing pipeline for a single listing:
-    1. Validate (Pydantic)
-    2. Clean (canonical mappings)
-    3. Normalize (brand/model resolution)
-    4. NLP analysis (description signals)
-    5. Deduplicate check
-    6. Store in database
-    """
-    from kazikmi.ingestion.parser import RawListingData
-    from kazikmi.processing.cleaner import clean_listing
-    from kazikmi.processing.nlp_extractor import DescriptionAnalyzer
-    from kazikmi.processing.normalizer import VehicleNormalizer
-    from kazikmi.processing.validator import validate_raw_listing
+    """Backward-compatible alias that now routes through staging."""
+    try:
+        return stage_listing.run(raw_data)
+    except Exception as exc:
+        raise self.retry(exc=exc, countdown=30)
 
-    external_id = raw_data.get("external_id", "unknown")
-    log = logger.bind(external_id=external_id)
+
+@app.task(
+    bind=True,
+    name="kazikmi.queue.tasks.clean_staged_listings",
+    queue="processing",
+    max_retries=1,
+)
+def clean_staged_listings(self, batch_size: int = 2000):
+    """Batch-clean staged rows, audit rejections and promote trusted rows."""
+
+    async def _clean():
+        from kazikmi.db import get_session_factory
+        from kazikmi.processing.pipeline import clean_staged_batch
+
+        factory = get_session_factory()
+        async with factory() as session:
+            try:
+                result = await clean_staged_batch(session, batch_size=batch_size)
+                await session.commit()
+                return result
+            except Exception:
+                await session.rollback()
+                raise
 
     try:
-        # Step 1: Reconstruct raw data
-        raw = RawListingData(**raw_data)
-
-        # Step 2: Validate
-        validated = validate_raw_listing(raw)
-        if validated is None:
-            log.warning("task.process.validation_failed")
-            return {"status": "validation_failed", "external_id": external_id}
-
-        # Step 3: Clean
-        listing_data = clean_listing(validated.model_dump())
-
-        # Step 4: Normalize brand/model
-        normalizer = VehicleNormalizer.from_json()
-        vehicle = normalizer.normalize(listing_data["raw_title"])
-        listing_data["brand_id"] = vehicle.brand_id
-        listing_data["model_id"] = vehicle.model_id
-        listing_data["package_id"] = vehicle.package_id
-        listing_data["raw_brand"] = vehicle.brand_name
-        listing_data["raw_model"] = vehicle.model_name
-        listing_data["raw_package"] = vehicle.package_name
-
-        # Step 5: NLP analysis
-        nlp = DescriptionAnalyzer()
-        nlp_result = nlp.analyze(listing_data.get("description"))
-        listing_data["nlp_signals"] = nlp_result.signals
-        listing_data["quality_score"] = min(
-            listing_data.get("quality_score", 1.0),
-            nlp_result.trust_score,
-        )
-
-        # Update damage level with text-based detection
-        text_damage = nlp.detect_damage_from_text(listing_data.get("description"))
-        listing_data["damage_level"] = max(
-            listing_data.get("damage_level", 0),
-            text_damage,
-        )
-
-        # Step 6: Store in DB (async)
-        async def _store():
-            from sqlalchemy import text as sql_text
-
-            from kazikmi.db import get_session_factory
-            from kazikmi.models.listing import Listing
-
-            factory = get_session_factory()
-            async with factory() as session:
-                # Upsert: insert or update on conflict
-                listing = Listing(
-                    external_id=listing_data["external_id"],
-                    url=listing_data["url"],
-                    raw_title=listing_data["raw_title"],
-                    raw_brand=listing_data.get("raw_brand"),
-                    raw_model=listing_data.get("raw_model"),
-                    raw_package=listing_data.get("raw_package"),
-                    brand_id=listing_data.get("brand_id"),
-                    model_id=listing_data.get("model_id"),
-                    package_id=listing_data.get("package_id"),
-                    year=listing_data["year"],
-                    km=listing_data.get("km"),
-                    fuel_type=listing_data.get("fuel_type"),
-                    transmission=listing_data.get("transmission"),
-                    traction=listing_data.get("traction"),
-                    engine_cc=listing_data.get("engine_cc"),
-                    engine_hp=listing_data.get("engine_hp"),
-                    body_type=listing_data.get("body_type"),
-                    color=listing_data.get("color"),
-                    price=listing_data["price"],
-                    city=listing_data.get("city"),
-                    district=listing_data.get("district"),
-                    damage_level=listing_data.get("damage_level", 0),
-                    damage_details=listing_data.get("damage_details", {}),
-                    nlp_signals=listing_data.get("nlp_signals", {}),
-                    description_raw=listing_data.get("description"),
-                    seller_type=listing_data.get("seller_type"),
-                    quality_score=listing_data.get("quality_score"),
-                    validation_flags=listing_data.get("validation_flags", []),
-                )
-                session.add(listing)
-
-                try:
-                    await session.commit()
-                    log.info("task.process.stored", listing_id=listing.id)
-                except Exception:
-                    await session.rollback()
-                    # Handle duplicate — update last_seen_at instead
-                    await session.execute(
-                        sql_text("""
-                            UPDATE listings
-                            SET last_seen_at = NOW(), price = :price
-                            WHERE external_id = :external_id
-                        """),
-                        {"price": listing_data["price"], "external_id": external_id},
-                    )
-                    await session.commit()
-                    log.info("task.process.updated_existing")
-
-        _run_async(_store())
-        return {"status": "stored", "external_id": external_id}
-
+        return _run_async(_clean())
     except Exception as exc:
-        log.error("task.process.failed", error=str(exc))
-        raise self.retry(exc=exc, countdown=30)
+        logger.error("task.clean_staged.failed", error=str(exc))
+        raise self.retry(exc=exc, countdown=120)
 
 
 @app.task(

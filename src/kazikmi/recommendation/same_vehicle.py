@@ -9,7 +9,7 @@ for a similar year.
 from __future__ import annotations
 
 import structlog
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kazikmi.models.listing import Listing
@@ -59,17 +59,31 @@ class SameVehicleRecommender:
         year = listing.get("year")
         listing_id = listing.get("id")
 
-        if not brand_id or not model_id or not year:
+        raw_brand = listing.get("raw_brand") or listing.get("brand")
+        raw_model = listing.get("raw_model") or listing.get("model")
+        if not year or (not model_id and not (raw_brand and raw_model)):
             logger.warning("same_vehicle.missing_identity", listing_id=listing_id)
             return []
+
+        identity_conditions = []
+        if brand_id and model_id:
+            identity_conditions.append(
+                and_(Listing.brand_id == brand_id, Listing.model_id == model_id)
+            )
+        if raw_brand and raw_model:
+            identity_conditions.append(
+                and_(
+                    func.lower(Listing.raw_brand) == str(raw_brand).lower(),
+                    func.lower(Listing.raw_model) == str(raw_model).lower(),
+                )
+            )
 
         # Query candidates
         stmt = (
             select(Listing)
             .where(
                 and_(
-                    Listing.brand_id == brand_id,
-                    Listing.model_id == model_id,
+                    or_(*identity_conditions),
                     Listing.year.between(year - year_tolerance, year + year_tolerance),
                     Listing.status == "active",
                     Listing.quality_score >= min_quality,

@@ -29,6 +29,12 @@ app.conf.beat_schedule = {
         },
         "options": {"queue": "scraping"},
     },
+    "clean-staged-listings-hourly": {
+        "task": "kazikmi.queue.tasks.clean_staged_listings",
+        "schedule": crontab(minute=15),
+        "kwargs": {"batch_size": 2000},
+        "options": {"queue": "processing"},
+    },
 
     # ── Feature Computation ────────────────────────────────────
     "recompute-features-daily": {

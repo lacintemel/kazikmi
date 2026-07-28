@@ -15,12 +15,13 @@ from __future__ import annotations
 from collections import defaultdict
 
 import structlog
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kazikmi.models.listing import Listing
 from kazikmi.models.vehicle import Model
 from kazikmi.recommendation.scoring import ScoredRecommendation, ValueScorer
+from kazikmi.recommendation.segment_map import get_competing_models
 
 logger = structlog.get_logger()
 
@@ -84,7 +85,33 @@ class CrossVehicleRecommender:
         model_result = await self.session.execute(model_stmt)
         segment_model_ids = model_result.scalars().all()
 
-        if not segment_model_ids:
+        candidate_identity = []
+        if segment_model_ids:
+            candidate_identity.append(Listing.model_id.in_(segment_model_ids))
+
+        current_brand = listing.get("raw_brand") or listing.get("brand")
+        current_model = listing.get("raw_model") or listing.get("model")
+        competing_pairs = [
+            item.split(":", 1)
+            for item in get_competing_models(segment)
+            if ":" in item
+        ]
+        for brand_name, model_name in competing_pairs:
+            if (
+                current_brand
+                and current_model
+                and brand_name.casefold() == str(current_brand).casefold()
+                and model_name.casefold() == str(current_model).casefold()
+            ):
+                continue
+            candidate_identity.append(
+                and_(
+                    func.lower(Listing.raw_brand) == brand_name.lower(),
+                    func.lower(Listing.raw_model) == model_name.lower(),
+                )
+            )
+
+        if not candidate_identity:
             logger.info("cross_vehicle.no_segment_models", segment=segment)
             return []
 
@@ -93,7 +120,7 @@ class CrossVehicleRecommender:
             select(Listing)
             .where(
                 and_(
-                    Listing.model_id.in_(segment_model_ids),
+                    or_(*candidate_identity),
                     Listing.price.between(
                         price - self.price_tolerance,
                         price + self.price_tolerance,

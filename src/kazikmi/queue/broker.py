@@ -33,6 +33,8 @@ app.conf.update(
     task_routes={
         "kazikmi.queue.tasks.scrape_listing": {"queue": "scraping"},
         "kazikmi.queue.tasks.process_listing": {"queue": "processing"},
+        "kazikmi.queue.tasks.stage_listing": {"queue": "processing"},
+        "kazikmi.queue.tasks.clean_staged_listings": {"queue": "processing"},
         "kazikmi.queue.tasks.compute_features": {"queue": "ml"},
         "kazikmi.queue.tasks.run_predictions": {"queue": "ml"},
         "kazikmi.queue.tasks.crawl_segment": {"queue": "scraping"},
