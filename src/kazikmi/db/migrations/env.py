@@ -16,6 +16,15 @@ from kazikmi.models.vehicle import Brand, Model, Package  # noqa: F401
 from kazikmi.models.listing import Listing, ListingFeatures  # noqa: F401
 from kazikmi.models.price_history import PriceHistory  # noqa: F401
 from kazikmi.models.prediction import Prediction, Recommendation  # noqa: F401
+from kazikmi.models.operations import (  # noqa: F401
+    AnalysisEvent,
+    AnalysisFeedback,
+    ModelRun,
+    PipelineRun,
+    PriceAlert,
+    RawListing,
+    RejectedListing,
+)
 
 # Alembic Config object
 config = context.config

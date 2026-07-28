@@ -61,6 +61,7 @@ class ListingDetail(BaseModel):
     status: str = "active"
     quality_score: float | None = None
     first_seen_at: datetime | None = None
+    nlp_signals: dict[str, object] = Field(default_factory=dict)
 
 
 class ValuationResult(BaseModel):
@@ -75,6 +76,7 @@ class ValuationResult(BaseModel):
     explanation: list[str] = Field(default_factory=list, description="Human-readable reasons (EN)")
     explanation_tr: list[str] = Field(default_factory=list, description="Human-readable reasons (TR)")
     shap_factors: list[dict] = Field(default_factory=list, description="Top SHAP feature contributions")
+    method: str = Field(default="market_median", description="Valuation method used")
 
 
 class AlternativeDetail(BaseModel):

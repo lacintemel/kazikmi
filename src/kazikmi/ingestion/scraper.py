@@ -24,6 +24,7 @@ from tenacity import (
 
 from kazikmi.config import get_settings
 from kazikmi.ingestion.rate_limiter import RateLimiter
+from kazikmi.security import UnsafeUrlError, validate_marketplace_url
 
 logger = structlog.get_logger()
 
@@ -92,6 +93,11 @@ class Scraper:
             ScrapingError: After all retries exhausted.
             BlockedError: If the response indicates a CAPTCHA/ban.
         """
+        try:
+            url = validate_marketplace_url(url)
+        except UnsafeUrlError as exc:
+            raise ScrapingError(str(exc)) from exc
+
         if self.use_browser:
             return await self._fetch_with_browser(url)
 
@@ -123,6 +129,10 @@ class Scraper:
 
         try:
             response = await client.get(url, headers=self._random_headers())
+            try:
+                validate_marketplace_url(str(response.url))
+            except UnsafeUrlError as exc:
+                raise ScrapingError("Güvenli olmayan yönlendirme engellendi") from exc
             self.rate_limiter.on_response(response.status_code)
 
             if response.status_code == 404:

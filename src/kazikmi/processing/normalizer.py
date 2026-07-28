@@ -258,6 +258,7 @@ class VehicleNormalizer:
         brands_path = brands_path or settings.data_dir / "brand_aliases.json"
 
         brands: list[BrandEntry] = []
+        models: list[ModelEntry] = []
         if brands_path.exists():
             with open(brands_path) as f:
                 alias_data = json.load(f)
@@ -265,4 +266,30 @@ class VehicleNormalizer:
             for idx, (brand_name, aliases) in enumerate(alias_data.items(), start=1):
                 brands.append(BrandEntry(id=idx, name=brand_name, aliases=aliases))
 
-        return cls(brands=brands)
+        segment_path = settings.data_dir / "segment_mapping.json"
+        if segment_path.exists():
+            with open(segment_path) as f:
+                segment_data = json.load(f)
+
+            brand_ids = {brand.name.casefold(): brand.id for brand in brands}
+            seen: set[tuple[int, str]] = set()
+            for segment, details in segment_data.get("segments", {}).items():
+                for entry in details.get("models", []):
+                    if ":" not in entry:
+                        continue
+                    brand_name, model_name = entry.split(":", 1)
+                    brand_id = brand_ids.get(brand_name.casefold())
+                    key = (brand_id or 0, model_name.casefold())
+                    if not brand_id or key in seen:
+                        continue
+                    seen.add(key)
+                    models.append(
+                        ModelEntry(
+                            id=len(models) + 1,
+                            brand_id=brand_id,
+                            name=model_name,
+                            segment=segment,
+                        )
+                    )
+
+        return cls(brands=brands, models=models)

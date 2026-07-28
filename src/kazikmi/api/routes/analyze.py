@@ -27,6 +27,8 @@ from kazikmi.api.schemas import (
 from kazikmi.db import get_session
 from kazikmi.ingestion.parser import ListingParser, ParsingError
 from kazikmi.ingestion.scraper import Scraper, ScrapingError
+from kazikmi.ml.market import MarketService
+from kazikmi.ml.valuation import ValuationService
 from kazikmi.processing.cleaner import clean_listing
 from kazikmi.processing.nlp_extractor import DescriptionAnalyzer
 from kazikmi.processing.normalizer import VehicleNormalizer
@@ -34,6 +36,7 @@ from kazikmi.processing.validator import validate_raw_listing
 from kazikmi.recommendation.same_vehicle import SameVehicleRecommender
 from kazikmi.recommendation.cross_vehicle import CrossVehicleRecommender
 from kazikmi.recommendation.segment_map import get_segment, get_segment_info
+from kazikmi.security import UnsafeUrlError, validate_marketplace_url
 
 logger = structlog.get_logger()
 router = APIRouter()
@@ -56,17 +59,21 @@ async def analyze_listing(
     6. Find cross-vehicle alternatives
     7. Return comprehensive analysis
     """
-    log = logger.bind(url=request.url)
+    try:
+        listing_url = validate_marketplace_url(request.url, require_listing=True)
+    except UnsafeUrlError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    log = logger.bind(url=listing_url)
     log.info("analyze.start")
 
     # ── Step 1-2: Scrape and Parse ──────────────────────────
+    scraper = Scraper()
     try:
-        scraper = Scraper()
         parser = ListingParser()
 
-        html = await scraper.fetch(request.url)
-        raw = parser.parse(html, request.url)
-        await scraper.close()
+        html = await scraper.fetch(listing_url)
+        raw = parser.parse(html, listing_url)
 
     except ScrapingError as e:
         error_msg = str(e)
@@ -74,10 +81,10 @@ async def analyze_listing(
             raise HTTPException(
                 status_code=502,
                 detail="İlan detayları için giriş gerekli. .env dosyasına SCRAPE_MARKETPLACE_EMAIL ve SCRAPE_MARKETPLACE_PASSWORD ekleyip container'ı yeniden başlatın."
-            )
-        raise HTTPException(status_code=502, detail=f"İlan sayfası alınamadı: {e}")
+            ) from e
+        raise HTTPException(status_code=502, detail=f"İlan sayfası alınamadı: {e}") from e
     except ParsingError as e:
-        raise HTTPException(status_code=422, detail=f"İlan verisi ayrıştırılamadı: {e}")
+        raise HTTPException(status_code=422, detail=f"İlan verisi ayrıştırılamadı: {e}") from e
     except Exception as e:
         log.error("analyze.scrape_failed", error=str(e))
         error_msg = str(e)
@@ -85,8 +92,10 @@ async def analyze_listing(
             raise HTTPException(
                 status_code=502,
                 detail="market.example bot koruması aktif. Headless browser fallback denendi. .env'ye login bilgilerini ekleyin veya Demo modunu kullanın."
-            )
-        raise HTTPException(status_code=500, detail=f"Beklenmeyen hata: {error_msg}")
+            ) from e
+        raise HTTPException(status_code=500, detail=f"Beklenmeyen hata: {error_msg}") from e
+    finally:
+        await scraper.close()
 
     # ── Step 3: Validate and Clean ──────────────────────────
     validated = validate_raw_listing(raw)
@@ -111,6 +120,10 @@ async def analyze_listing(
     nlp = DescriptionAnalyzer()
     nlp_result = nlp.analyze(listing_data.get("description"))
     listing_data["nlp_signals"] = nlp_result.signals
+    listing_data["nlp_signals"]["trust_score"] = nlp_result.trust_score
+    listing_data["trust_score"] = nlp_result.trust_score
+    listing_data["positive_signal_count"] = nlp_result.positive_count
+    listing_data["negative_signal_count"] = nlp_result.negative_count
     listing_data["damage_level"] = max(
         listing_data.get("damage_level", 0),
         nlp.detect_damage_from_text(listing_data.get("description")),
@@ -144,28 +157,25 @@ async def analyze_listing(
         damage_level=listing_data.get("damage_level", 0),
         seller_type=listing_data.get("seller_type"),
         quality_score=listing_data.get("quality_score"),
+        nlp_signals=listing_data.get("nlp_signals", {}),
     )
 
     # ── Step 7: ML Prediction ───────────────────────────────
-    # Placeholder — requires trained model
+    market = await MarketService(session).snapshot(listing_data)
+    decision = ValuationService().valuate(listing_data, market)
     valuation = ValuationResult(
-        predicted_price=listing_data["price"],  # Placeholder
-        actual_price=listing_data["price"],
-        deviation_pct=0.0,
-        verdict="fair",
-        confidence=0.0,
-        lower_bound=listing_data["price"],
-        upper_bound=listing_data["price"],
-        explanation=["ML model not yet trained — valuation requires model training with sufficient data"],
-        explanation_tr=["ML modeli henüz eğitilmedi — değerleme için yeterli veri ile model eğitimi gerekli"],
-        shap_factors=[],
+        predicted_price=decision.predicted_price,
+        actual_price=decision.actual_price,
+        deviation_pct=decision.deviation_pct,
+        verdict=decision.verdict,
+        confidence=decision.confidence,
+        lower_bound=decision.lower_bound,
+        upper_bound=decision.upper_bound,
+        explanation=decision.explanation,
+        explanation_tr=decision.explanation_tr,
+        shap_factors=decision.shap_factors,
+        method=decision.method,
     )
-
-    # TODO: Replace with actual prediction when model is trained:
-    # predictor = Predictor()
-    # prediction = predictor.predict(listing_data, market_stats)
-    # explainer = PredictionExplainer(predictor.model)
-    # explanation = explainer.explain(listing_data, feature_vector, prediction)
 
     # ── Step 8: Recommendations ─────────────────────────────
     same_alts: list[AlternativeDetail] = []
@@ -178,8 +188,13 @@ async def analyze_listing(
         same_alts = [
             AlternativeDetail(
                 listing_id=r.listing_id,
-                price=0,  # Would be filled from DB
-                year=0,
+                url=r.url,
+                title=r.title,
+                price=r.price,
+                year=r.year,
+                km=r.km,
+                city=r.city,
+                damage_level=r.damage_level,
                 recommendation_score=r.score,
                 score_breakdown=r.breakdown.to_dict(),
                 why=r.reason,
@@ -194,8 +209,13 @@ async def analyze_listing(
             cross_alts = [
                 AlternativeDetail(
                     listing_id=r.listing_id,
-                    price=0,
-                    year=0,
+                    url=r.url,
+                    title=r.title,
+                    price=r.price,
+                    year=r.year,
+                    km=r.km,
+                    city=r.city,
+                    damage_level=r.damage_level,
                     recommendation_score=r.score,
                     score_breakdown=r.breakdown.to_dict(),
                     why=r.reason,
@@ -209,9 +229,17 @@ async def analyze_listing(
     market_context = MarketContext(
         segment=segment,
         segment_label=segment_info.get("label") if segment_info else None,
-        peer_count=0,
-        segment_median_price=None,
-        model_median_price=None,
+        peer_count=market.peer_count,
+        segment_median_price=market.median_price if market.scope == "segment" else None,
+        segment_price_range=(market.q1_price, market.q3_price)
+        if market.q1_price and market.q3_price
+        else None,
+        model_median_price=market.median_price
+        if market.scope in {"model", "model_name"}
+        else None,
+        model_listing_count=market.peer_count
+        if market.scope in {"model", "model_name"}
+        else 0,
     )
 
     log.info("analyze.complete", verdict=valuation.verdict)

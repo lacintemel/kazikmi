@@ -34,12 +34,10 @@ CATEGORICAL_FEATURES = [
 NUMERICAL_FEATURES = [
     "year", "vehicle_age", "km", "km_per_year",
     "engine_cc", "engine_hp",
-    "price_zscore", "km_zscore",
-    "price_percentile", "km_percentile",
+    "km_zscore", "km_percentile",
     "peer_count",
     "positive_signal_count", "negative_signal_count",
-    "listing_age_days", "price_change_count", "total_price_drop_pct",
-    "city_price_ratio",
+    "listing_age_days", "price_change_count",
     "month", "market_trend_30d",
     "description_length", "trust_score",
 ]
@@ -120,20 +118,8 @@ class FeatureEngine:
         features["km_per_year"] = self._compute_km_per_year(
             listing.get("km"), features["vehicle_age"]
         )
-        features["price_per_km"] = (
-            listing["price"] / max(listing.get("km", 1), 1)
-            if listing.get("km")
-            else None
-        )
-
-        # Market-relative (from pre-computed stats)
-        if market_stats.get("price_mean") and market_stats.get("price_std"):
-            features["price_zscore"] = (
-                (listing["price"] - market_stats["price_mean"]) / market_stats["price_std"]
-            )
-        else:
-            features["price_zscore"] = 0.0
-
+        # Market-relative features must not use this listing's asking price.
+        # Doing so would leak the prediction target into model inputs.
         if market_stats.get("km_mean") and market_stats.get("km_std") and listing.get("km"):
             features["km_zscore"] = (
                 (listing["km"] - market_stats["km_mean"]) / market_stats["km_std"]
@@ -142,11 +128,7 @@ class FeatureEngine:
             features["km_zscore"] = 0.0
 
         features["peer_count"] = market_stats.get("peer_count", 0)
-        features["price_percentile"] = market_stats.get("price_percentile", 50)
         features["km_percentile"] = market_stats.get("km_percentile", 50)
-
-        # City ratio
-        features["city_price_ratio"] = market_stats.get("city_price_ratio", 1.0)
 
         # NLP
         features["positive_signal_count"] = listing.get("positive_signal_count", 0)
@@ -157,7 +139,6 @@ class FeatureEngine:
         # Temporal
         features["listing_age_days"] = market_stats.get("listing_age_days", 0)
         features["price_change_count"] = market_stats.get("price_change_count", 0)
-        features["total_price_drop_pct"] = market_stats.get("total_price_drop_pct", 0.0)
         features["month"] = CURRENT_MONTH
         features["market_trend_30d"] = market_stats.get("market_trend_30d", 0.0)
 
