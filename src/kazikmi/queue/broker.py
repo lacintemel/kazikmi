@@ -37,6 +37,7 @@ app.conf.update(
         "kazikmi.queue.tasks.clean_staged_listings": {"queue": "processing"},
         "kazikmi.queue.tasks.compute_features": {"queue": "ml"},
         "kazikmi.queue.tasks.run_predictions": {"queue": "ml"},
+        "kazikmi.queue.tasks.train_valuation_model": {"queue": "ml"},
         "kazikmi.queue.tasks.crawl_segment": {"queue": "scraping"},
     },
 

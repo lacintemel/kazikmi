@@ -199,9 +199,18 @@ def compute_features(listing_id: int):
 
     Called after processing, or as a batch backfill job.
     """
+    async def _compute():
+        from kazikmi.db import get_session_factory
+        from kazikmi.ml.jobs import recompute_listing_features
+
+        factory = get_session_factory()
+        async with factory() as session:
+            result = await recompute_listing_features(session, listing_id)
+            await session.commit()
+            return result
+
     logger.info("task.compute_features", listing_id=listing_id)
-    # Implementation will be added in Phase 4
-    return {"status": "computed", "listing_id": listing_id}
+    return _run_async(_compute())
 
 
 @app.task(
@@ -214,6 +223,50 @@ def run_predictions(listing_ids: list[int]):
 
     Called periodically or on-demand for new listings.
     """
+    async def _predict():
+        from kazikmi.db import get_session_factory
+        from kazikmi.ml.jobs import predict_active_listings
+
+        factory = get_session_factory()
+        async with factory() as session:
+            result = await predict_active_listings(session, listing_ids or None)
+            await session.commit()
+            return result
+
     logger.info("task.run_predictions", count=len(listing_ids))
-    # Implementation will be added in Phase 5
-    return {"status": "predicted", "count": len(listing_ids)}
+    return _run_async(_predict())
+
+
+@app.task(
+    bind=True,
+    name="kazikmi.queue.tasks.train_valuation_model",
+    queue="ml",
+    max_retries=0,
+    time_limit=7200,
+    soft_time_limit=7000,
+)
+def train_valuation_model(
+    self,
+    version: str | None = None,
+    minimum_rows: int = 100,
+):
+    """Train and register the active leakage-safe valuation model."""
+
+    async def _train():
+        from kazikmi.db import get_session_factory
+        from kazikmi.ml.jobs import train_active_model
+
+        factory = get_session_factory()
+        async with factory() as session:
+            try:
+                result = await train_active_model(
+                    session, version=version, minimum_rows=minimum_rows
+                )
+                await session.commit()
+                return result
+            except Exception:
+                # Preserve the failed registry entry for operational diagnosis.
+                await session.commit()
+                raise
+
+    return _run_async(_train())
