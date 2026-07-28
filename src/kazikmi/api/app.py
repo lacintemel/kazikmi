@@ -15,7 +15,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from kazikmi import __version__
-from kazikmi.api.routes import analyze, health, listings
+from kazikmi.api.middleware import AnalysisRateLimitMiddleware
+from kazikmi.api.routes import admin, analyze, health, listings, product
+from kazikmi.config import get_settings
 from kazikmi.db import dispose_engine
 
 logger = structlog.get_logger()
@@ -48,18 +50,29 @@ app = FastAPI(
 )
 
 # CORS middleware
+cors_origins = [
+    origin.strip()
+    for origin in get_settings().api.cors_origins.split(",")
+    if origin.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Configure for production
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+)
+app.add_middleware(
+    AnalysisRateLimitMiddleware,
+    requests_per_minute=get_settings().api.analyze_requests_per_minute,
 )
 
 # Register API routers
 app.include_router(health.router, tags=["Health"])
 app.include_router(analyze.router, prefix="/api/v1", tags=["Analysis"])
 app.include_router(listings.router, prefix="/api/v1", tags=["Listings"])
+app.include_router(product.router, prefix="/api/v1", tags=["Product"])
+app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
 
 # ── Frontend: Serve static files and SPA ───────────────────
 app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
@@ -69,4 +82,3 @@ app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 async def serve_frontend():
     """Serve the main frontend page."""
     return FileResponse(str(FRONTEND_DIR / "index.html"))
-
