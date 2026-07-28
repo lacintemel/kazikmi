@@ -7,6 +7,7 @@ and derived feature storage for ML inference.
 """
 
 from datetime import date, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     BigInteger,
@@ -22,6 +23,10 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from kazikmi.models import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from kazikmi.models.price_history import PriceHistory
+    from kazikmi.models.vehicle import Brand, Model, Package
 
 
 class Listing(Base, TimestampMixin):
@@ -128,13 +133,13 @@ class Listing(Base, TimestampMixin):
     )
 
     # ── Relationships ──
-    brand: Mapped["Brand | None"] = relationship(lazy="selectin")  # type: ignore[name-defined]
-    model: Mapped["Model | None"] = relationship(lazy="selectin")  # type: ignore[name-defined]
-    package: Mapped["Package | None"] = relationship(lazy="selectin")  # type: ignore[name-defined]
-    price_history: Mapped[list["PriceHistory"]] = relationship(  # type: ignore[name-defined]
+    brand: Mapped["Brand | None"] = relationship(lazy="selectin")
+    model: Mapped["Model | None"] = relationship(lazy="selectin")
+    package: Mapped["Package | None"] = relationship(lazy="selectin")
+    price_history: Mapped[list["PriceHistory"]] = relationship(
         back_populates="listing", lazy="selectin"
     )
-    features: Mapped["ListingFeatures | None"] = relationship(  # type: ignore[name-defined]
+    features: Mapped["ListingFeatures | None"] = relationship(
         back_populates="listing", uselist=False, lazy="selectin"
     )
 

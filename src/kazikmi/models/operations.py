@@ -4,7 +4,17 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, Float, ForeignKey, Index, Integer, SmallInteger, String, Text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    String,
+    Text,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -38,6 +48,9 @@ class RawListing(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     pipeline_run_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("pipeline_runs.id", ondelete="SET NULL")
+    )
+    processing_run_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("pipeline_runs.id", ondelete="SET NULL")
     )
     external_id: Mapped[str | None] = mapped_column(String(80))

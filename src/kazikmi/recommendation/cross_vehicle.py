@@ -17,6 +17,7 @@ from collections import defaultdict
 import structlog
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from kazikmi.models.listing import Listing
 from kazikmi.models.vehicle import Model
@@ -76,16 +77,14 @@ class CrossVehicleRecommender:
             return []
 
         # Get model IDs in the same segment (excluding current model)
-        model_stmt = select(Model.id).where(
-            and_(
-                Model.segment == segment,
-                Model.id != model_id if model_id else True,
-            )
-        )
+        model_conditions: list[ColumnElement[bool]] = [Model.segment == segment]
+        if model_id:
+            model_conditions.append(Model.id != int(model_id))
+        model_stmt = select(Model.id).where(*model_conditions)
         model_result = await self.session.execute(model_stmt)
         segment_model_ids = model_result.scalars().all()
 
-        candidate_identity = []
+        candidate_identity: list[ColumnElement[bool]] = []
         if segment_model_ids:
             candidate_identity.append(Listing.model_id.in_(segment_model_ids))
 
