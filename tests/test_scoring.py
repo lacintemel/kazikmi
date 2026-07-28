@@ -3,6 +3,7 @@ Tests for kazikmi.recommendation.scoring module.
 """
 
 import pytest
+
 from kazikmi.recommendation.scoring import ValueScorer, clamp
 
 
