@@ -52,6 +52,7 @@ def upgrade() -> None:
         "raw_listings",
         sa.Column("id", sa.BigInteger(), nullable=False),
         sa.Column("pipeline_run_id", sa.BigInteger(), nullable=True),
+        sa.Column("processing_run_id", sa.BigInteger(), nullable=True),
         sa.Column("external_id", sa.String(80), nullable=True),
         sa.Column("url", sa.Text(), nullable=False),
         sa.Column("source", sa.String(40), server_default="import", nullable=False),
@@ -61,6 +62,9 @@ def upgrade() -> None:
         sa.Column("staged_at", sa.DateTime(), server_default="now()", nullable=False),
         sa.Column("processed_at", sa.DateTime(), nullable=True),
         sa.ForeignKeyConstraint(["pipeline_run_id"], ["pipeline_runs.id"], ondelete="SET NULL"),
+        sa.ForeignKeyConstraint(
+            ["processing_run_id"], ["pipeline_runs.id"], ondelete="SET NULL"
+        ),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("idx_raw_listings_external", "raw_listings", ["external_id"])

@@ -5,6 +5,19 @@
  */
 
 const API_BASE = '';
+const SAVED_KEY = 'kazikmi.savedAnalyses.v1';
+const VISITOR_KEY = 'kazikmi.visitorId';
+let currentAnalysis = null;
+
+function getVisitorId() {
+    let visitorId = localStorage.getItem(VISITOR_KEY);
+    if (!visitorId) {
+        visitorId = self.crypto?.randomUUID?.() ||
+            `visitor_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        localStorage.setItem(VISITOR_KEY, visitorId);
+    }
+    return visitorId;
+}
 
 // ── Demo Mode ─────────────────────────────────────────────
 async function loadDemo() {
@@ -31,6 +44,8 @@ async function loadDemo() {
 document.addEventListener('DOMContentLoaded', () => {
     loadStats();
     setupKeyboardShortcut();
+    renderSavedAnalyses();
+    loadAlerts();
 });
 
 function setupKeyboardShortcut() {
@@ -79,7 +94,10 @@ async function analyzeUrl() {
     try {
         const res = await fetch(`${API_BASE}/api/v1/analyze`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Visitor-ID': getVisitorId(),
+            },
             body: JSON.stringify({ url })
         });
 
@@ -101,6 +119,7 @@ async function analyzeUrl() {
 
 // ── Render Results ────────────────────────────────────────
 function renderResults(data) {
+    currentAnalysis = data;
     const section = document.getElementById('resultsSection');
     section.classList.add('visible');
 
@@ -121,6 +140,9 @@ function renderResults(data) {
         ...(data.cross_vehicle_alternatives || []),
     ];
     renderAlternatives(allAlts);
+    if (listing.price) {
+        document.getElementById('alertTarget').value = Math.round(listing.price * 0.95);
+    }
 }
 
 // ── Listing Details ───────────────────────────────────────
@@ -145,8 +167,8 @@ function renderListingDetails(listing) {
     const container = document.getElementById('listingDetails');
     container.innerHTML = fields.map(([label, value]) => `
         <div class="detail-row">
-            <span class="detail-label">${label}</span>
-            <span class="detail-value">${value}</span>
+            <span class="detail-label">${escapeHtml(label)}</span>
+            <span class="detail-value">${escapeHtml(value)}</span>
         </div>
     `).join('');
 }
@@ -186,7 +208,7 @@ function renderVerdict(listing, valuation) {
         // Show explanations if available
         if (valuation.explanation_tr && valuation.explanation_tr.length > 0) {
             confEl.innerHTML += '<div style="margin-top: 8px; font-size: 12px; color: var(--text-muted)">'
-                + valuation.explanation_tr.join(' · ')
+                + valuation.explanation_tr.map(escapeHtml).join(' · ')
                 + '</div>';
         }
     } else {
@@ -248,7 +270,7 @@ function renderNLPSignals(signals) {
         .map(([key]) => {
             const isPositive = positiveKeys.includes(key);
             const label = signalLabels[key] || key;
-            return `<span class="signal-tag ${isPositive ? 'positive' : 'negative'}">${label}</span>`;
+            return `<span class="signal-tag ${isPositive ? 'positive' : 'negative'}">${escapeHtml(label)}</span>`;
         });
 
     grid.innerHTML = tags.length > 0
@@ -294,17 +316,175 @@ function renderAlternatives(alts) {
     }
 
     container.innerHTML = alts.map(alt => `
-        <div class="alt-item" onclick="window.open('${alt.url || '#'}', '_blank')">
+        <a class="alt-item" href="${safeListingUrl(alt.url)}" target="_blank" rel="noopener noreferrer">
             <div class="alt-info">
-                <div class="alt-title">${alt.title || '—'}</div>
-                <div class="alt-meta">${alt.year || ''} · ${alt.km ? formatNumber(alt.km) + ' km' : ''} · ${alt.city || ''}</div>
+                <div class="alt-title">${escapeHtml(alt.title || '—')}</div>
+                <div class="alt-meta">${escapeHtml(`${alt.year || ''} · ${alt.km ? formatNumber(alt.km) + ' km' : ''} · ${alt.city || ''}`)}</div>
             </div>
             <div>
                 <div class="alt-price">${alt.price ? formatPrice(alt.price) : '—'}</div>
-                <div class="alt-reason">${alt.why || ''}</div>
+                <div class="alt-reason">${escapeHtml(alt.why || '')}</div>
             </div>
-        </div>
+        </a>
     `).join('');
+}
+
+// ── Saved analyses, compare, feedback and alerts ────────
+function readSavedAnalyses() {
+    try {
+        return JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+    } catch {
+        return [];
+    }
+}
+
+function saveCurrentAnalysis() {
+    if (!currentAnalysis?.listing?.url) return;
+    const saved = readSavedAnalyses().filter(
+        item => item.listing?.url !== currentAnalysis.listing.url
+    );
+    saved.unshift({ ...currentAnalysis, saved_at: new Date().toISOString() });
+    localStorage.setItem(SAVED_KEY, JSON.stringify(saved.slice(0, 20)));
+    setActionStatus('Analiz bu tarayıcıya kaydedildi.');
+    renderSavedAnalyses();
+}
+
+function removeSavedAnalysis(index) {
+    const saved = readSavedAnalyses();
+    saved.splice(index, 1);
+    localStorage.setItem(SAVED_KEY, JSON.stringify(saved));
+    renderSavedAnalyses();
+}
+
+function renderSavedAnalyses() {
+    const container = document.getElementById('savedList');
+    if (!container) return;
+    const saved = readSavedAnalyses();
+    if (!saved.length) {
+        container.innerHTML = '<p class="empty-state">Henüz kayıtlı analiz yok.</p>';
+        return;
+    }
+    container.innerHTML = saved.map((item, index) => {
+        const listing = item.listing || {};
+        const valuation = item.valuation || {};
+        return `
+            <div class="saved-item">
+                <input class="compare-check" type="checkbox" value="${index}" aria-label="Karşılaştırmaya ekle">
+                <div>
+                    <div class="saved-title">${escapeHtml(listing.raw_title || 'İlan')}</div>
+                    <div class="saved-meta">${formatPrice(listing.price)} · Tahmin ${formatPrice(valuation.predicted_price)} · ${escapeHtml(verdictLabel(valuation.verdict))}</div>
+                </div>
+                <button class="saved-remove" type="button" onclick="removeSavedAnalysis(${index})" aria-label="Kaydı sil">Sil</button>
+            </div>`;
+    }).join('');
+}
+
+function compareSelected() {
+    const indices = [...document.querySelectorAll('.compare-check:checked')]
+        .map(input => Number(input.value));
+    const target = document.getElementById('comparisonTable');
+    if (indices.length < 2 || indices.length > 3) {
+        target.innerHTML = '<p class="empty-state">Karşılaştırmak için iki veya üç ilan seç.</p>';
+        return;
+    }
+    const selected = indices.map(index => readSavedAnalyses()[index]);
+    const rows = [
+        ['İlan', item => item.listing?.raw_title || '—'],
+        ['İstenen fiyat', item => formatPrice(item.listing?.price)],
+        ['Tahmini değer', item => formatPrice(item.valuation?.predicted_price)],
+        ['Sonuç', item => verdictLabel(item.valuation?.verdict)],
+        ['Yıl', item => item.listing?.year || '—'],
+        ['Kilometre', item => item.listing?.km ? `${formatNumber(item.listing.km)} km` : '—'],
+        ['Güven', item => `${Math.round((item.valuation?.confidence || 0) * 100)}%`],
+    ];
+    target.innerHTML = `<table class="comparison-table"><tbody>${rows.map(([label, getter]) =>
+        `<tr><th>${escapeHtml(label)}</th>${selected.map(item => `<td>${escapeHtml(getter(item))}</td>`).join('')}</tr>`
+    ).join('')}</tbody></table>`;
+}
+
+async function sendFeedback(useful) {
+    if (!currentAnalysis?.listing?.url) return;
+    try {
+        const res = await fetch(`${API_BASE}/api/v1/feedback`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                visitor_id: getVisitorId(),
+                analysis_id: currentAnalysis.analysis_id,
+                listing_url: currentAnalysis.listing.url,
+                useful,
+            }),
+        });
+        if (!res.ok) throw new Error('Geri bildirim kaydedilemedi');
+        setActionStatus('Teşekkürler, geri bildirimin kaydedildi.');
+    } catch (err) {
+        setActionStatus(err.message, true);
+    }
+}
+
+async function createPriceAlert(event) {
+    event.preventDefault();
+    if (!currentAnalysis?.listing?.url) return;
+    const email = document.getElementById('alertEmail').value.trim();
+    const targetPrice = Number(document.getElementById('alertTarget').value);
+    try {
+        const res = await fetch(`${API_BASE}/api/v1/alerts`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                visitor_id: getVisitorId(),
+                listing_url: currentAnalysis.listing.url,
+                external_id: currentAnalysis.listing.external_id,
+                email,
+                target_price: targetPrice,
+            }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.detail || 'Fiyat alarmı kurulamadı');
+        setActionStatus('Fiyat alarmı kuruldu.');
+        loadAlerts();
+    } catch (err) {
+        setActionStatus(err.message, true);
+    }
+}
+
+async function loadAlerts() {
+    const container = document.getElementById('alertsList');
+    if (!container) return;
+    try {
+        const res = await fetch(`${API_BASE}/api/v1/alerts?visitor_id=${encodeURIComponent(getVisitorId())}`);
+        if (!res.ok) return;
+        const alerts = await res.json();
+        const active = alerts.filter(item => item.is_active);
+        container.innerHTML = active.length ? active.map(alert => `
+            <div class="saved-item">
+                <span>🔔</span>
+                <div>
+                    <div class="saved-title">${formatPrice(alert.target_price)}</div>
+                    <div class="saved-meta">${escapeHtml(alert.email)}</div>
+                </div>
+                <button class="saved-remove" type="button" onclick="cancelAlert(${alert.id})">İptal</button>
+            </div>`).join('') : '<p class="empty-state">Aktif alarm yok.</p>';
+    } catch {
+        container.innerHTML = '<p class="empty-state">Alarmlar şu an yüklenemiyor.</p>';
+    }
+}
+
+async function cancelAlert(alertId) {
+    await fetch(`${API_BASE}/api/v1/alerts/${alertId}?visitor_id=${encodeURIComponent(getVisitorId())}`, {
+        method: 'DELETE',
+    });
+    loadAlerts();
+}
+
+function setActionStatus(message, isError = false) {
+    const status = document.getElementById('actionStatus');
+    status.textContent = message;
+    status.style.color = isError ? 'var(--red)' : 'var(--green)';
+}
+
+function verdictLabel(verdict) {
+    return ({ underpriced: 'İyi fiyat', fair: 'Adil fiyat', overpriced: 'Pahalı' })[verdict] || 'Veri yetersiz';
 }
 
 // ── Error Handling ────────────────────────────────────────
@@ -331,4 +511,21 @@ function formatPrice(val) {
 function formatNumber(val) {
     if (val === null || val === undefined) return '—';
     return new Intl.NumberFormat('tr-TR').format(val);
+}
+
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>'"]/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;',
+    })[char]);
+}
+
+function safeListingUrl(value) {
+    try {
+        const url = new URL(value);
+        if (url.protocol === 'https:' &&
+            (url.hostname === 'market.example' || url.hostname.endsWith('.market.example'))) {
+            return escapeHtml(url.href);
+        }
+    } catch { /* invalid URL */ }
+    return '#';
 }
