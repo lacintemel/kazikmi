@@ -12,8 +12,11 @@ Accepts a listing URL and returns a comprehensive analysis:
 
 from __future__ import annotations
 
+import re
+from dataclasses import asdict
+
 import structlog
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kazikmi.api.schemas import (
@@ -29,12 +32,14 @@ from kazikmi.ingestion.parser import ListingParser, ParsingError
 from kazikmi.ingestion.scraper import Scraper, ScrapingError
 from kazikmi.ml.market import MarketService
 from kazikmi.ml.valuation import ValuationService
+from kazikmi.models.operations import AnalysisEvent
 from kazikmi.processing.cleaner import clean_listing
 from kazikmi.processing.nlp_extractor import DescriptionAnalyzer
 from kazikmi.processing.normalizer import VehicleNormalizer
+from kazikmi.processing.pipeline import stage_raw_listing
 from kazikmi.processing.validator import validate_raw_listing
-from kazikmi.recommendation.same_vehicle import SameVehicleRecommender
 from kazikmi.recommendation.cross_vehicle import CrossVehicleRecommender
+from kazikmi.recommendation.same_vehicle import SameVehicleRecommender
 from kazikmi.recommendation.segment_map import get_segment, get_segment_info
 from kazikmi.security import UnsafeUrlError, validate_marketplace_url
 
@@ -45,6 +50,7 @@ router = APIRouter()
 @router.post("/analyze", response_model=AnalysisResponse)
 async def analyze_listing(
     request: AnalyzeRequest,
+    http_request: Request,
     session: AsyncSession = Depends(get_session),
 ):
     """
@@ -108,9 +114,11 @@ async def analyze_listing(
     normalizer = VehicleNormalizer.from_json()
     vehicle = normalizer.normalize(listing_data["raw_title"])
     listing_data.update({
-        "brand_id": vehicle.brand_id,
-        "model_id": vehicle.model_id,
-        "package_id": vehicle.package_id,
+        # JSON taxonomy IDs are matcher-local. Database foreign keys are resolved
+        # only during trusted promotion; live inference uses canonical names.
+        "brand_id": None,
+        "model_id": None,
+        "package_id": None,
         "raw_brand": vehicle.brand_name,
         "raw_model": vehicle.model_name,
         "raw_package": vehicle.package_name,
@@ -242,6 +250,26 @@ async def analyze_listing(
         else 0,
     )
 
+    # Keep an auditable product event and feed the raw observation into the
+    # staging pipeline. No IP address or browser fingerprint is stored.
+    visitor_id = http_request.headers.get("x-visitor-id")
+    if visitor_id and not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", visitor_id):
+        visitor_id = None
+    event = AnalysisEvent(
+        visitor_id=visitor_id,
+        external_id=listing_data.get("external_id"),
+        url=listing_url,
+        actual_price=decision.actual_price,
+        predicted_price=decision.predicted_price,
+        verdict=decision.verdict,
+        confidence=decision.confidence,
+        valuation_method=decision.method,
+        peer_count=market.peer_count,
+    )
+    session.add(event)
+    await stage_raw_listing(session, asdict(raw))
+    await session.flush()
+
     log.info("analyze.complete", verdict=valuation.verdict)
 
     return AnalysisResponse(
@@ -250,6 +278,7 @@ async def analyze_listing(
         same_vehicle_alternatives=same_alts,
         cross_vehicle_alternatives=cross_alts,
         market_context=market_context,
+        analysis_id=event.id,
     )
 
 
@@ -261,7 +290,6 @@ async def demo_analysis():
     Use this to preview the full analysis UI when scraping
     is blocked by market.example.
     """
-    from datetime import datetime
 
     listing = ListingDetail(
         id=0,
@@ -288,7 +316,7 @@ async def demo_analysis():
         quality_score=0.92,
     )
 
-    # Simulate NLP signals on the listing (not a schema field, 
+    # Simulate NLP signals on the listing (not a schema field,
     # but we'll pass it via the frontend's data.listing path)
     nlp_signals = {
         "boyasız": True,

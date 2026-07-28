@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kazikmi.api.schemas import ListingDetail, ListingFilterRequest
+from kazikmi.api.schemas import ListingDetail
 from kazikmi.db import get_session
 from kazikmi.models.listing import Listing
 
@@ -59,25 +59,25 @@ async def list_listings(
 
     return [
         ListingDetail(
-            id=l.id,
-            external_id=l.external_id,
-            url=l.url,
-            raw_title=l.raw_title,
-            brand=l.raw_brand,
-            model=l.raw_model,
-            package=l.raw_package,
-            year=l.year,
-            km=l.km,
-            fuel_type=l.fuel_type,
-            transmission=l.transmission,
-            price=l.price,
-            city=l.city,
-            damage_level=l.damage_level,
-            quality_score=l.quality_score,
-            status=l.status,
-            first_seen_at=l.first_seen_at,
+            id=listing.id,
+            external_id=listing.external_id,
+            url=listing.url,
+            raw_title=listing.raw_title,
+            brand=listing.raw_brand,
+            model=listing.raw_model,
+            package=listing.raw_package,
+            year=listing.year,
+            km=listing.km,
+            fuel_type=listing.fuel_type,
+            transmission=listing.transmission,
+            price=listing.price,
+            city=listing.city,
+            damage_level=listing.damage_level,
+            quality_score=listing.quality_score,
+            status=listing.status,
+            first_seen_at=listing.first_seen_at,
         )
-        for l in listings
+        for listing in listings
     ]
 
 

@@ -35,6 +35,7 @@ async def health_check():
     # Check database
     try:
         from sqlalchemy import text
+
         from kazikmi.db import get_engine
 
         engine = get_engine()
