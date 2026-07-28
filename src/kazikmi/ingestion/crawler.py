@@ -16,7 +16,6 @@ import structlog
 from bs4 import BeautifulSoup
 
 from kazikmi.config import get_settings
-from kazikmi.ingestion.rate_limiter import RateLimiter
 from kazikmi.ingestion.scraper import Scraper
 
 logger = structlog.get_logger()
@@ -82,7 +81,10 @@ class ListingCrawler:
 
         # Strategy 1: Standard classified title links
         for anchor in soup.select("a.classifiedTitle"):
-            href = anchor.get("href", "")
+            href_value = anchor.get("href", "")
+            if not isinstance(href_value, str):
+                continue
+            href = href_value
             if href and "/ilan/" in href:
                 full_url = href if href.startswith("http") else f"{self.BASE_URL}{href}"
                 urls.append(full_url)
@@ -90,7 +92,10 @@ class ListingCrawler:
         # Strategy 2: Fallback — any link with a listing ID pattern
         if not urls:
             for anchor in soup.find_all("a", href=True):
-                href = anchor["href"]
+                href_value = anchor.get("href")
+                if not isinstance(href_value, str):
+                    continue
+                href = href_value
                 if re.search(r"/ilan/.*?/\d{8,12}/", href):
                     full_url = href if href.startswith("http") else f"{self.BASE_URL}{href}"
                     urls.append(full_url)

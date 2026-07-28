@@ -1,13 +1,12 @@
 """Stealth Playwright browser with persistent context and human simulation."""
 
 import asyncio
-import json
 import random
+from contextlib import suppress
 from pathlib import Path
-from playwright.async_api import async_playwright, BrowserContext, Page, Response
-import structlog
 
-from kazikmi.config import get_settings
+import structlog
+from playwright.async_api import BrowserContext, Page, Response, async_playwright
 
 logger = structlog.get_logger()
 
@@ -96,10 +95,8 @@ class StealthBrowser:
 
         # Wait for content
         if wait_selector:
-            try:
+            with suppress(Exception):
                 await page.wait_for_selector(wait_selector, timeout=15000)
-            except Exception:
-                pass  # Fallback to time-based wait
 
         # Wait for JS challenges to resolve
         await self._wait_for_challenge(page)

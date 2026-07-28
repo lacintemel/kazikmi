@@ -14,12 +14,13 @@ Environment variables:
 import asyncio
 import json
 import random
+from contextlib import suppress
 from pathlib import Path
 
 import structlog
 
 from kazikmi.config import get_settings
-from kazikmi.ingestion.scraper import ScrapingError, BlockedError
+from kazikmi.ingestion.scraper import BlockedError, ScrapingError
 
 logger = structlog.get_logger()
 
@@ -76,6 +77,8 @@ class BrowserScraper:
         cookie_path = Path(settings.scrape.cookie_path)
 
         try:
+            if self._browser is None:
+                return
             page = self._browser.main_tab
             if page is None:
                 return
@@ -108,6 +111,8 @@ class BrowserScraper:
             if not cookie_list:
                 return
 
+            if self._browser is None:
+                return
             page = self._browser.main_tab
             if page is None:
                 return
@@ -132,10 +137,8 @@ class BrowserScraper:
                 if cookie.get("httpOnly"):
                     clean["httpOnly"] = True
 
-                try:
+                with suppress(Exception):
                     await page.send("Network.setCookie", clean)
-                except Exception:
-                    pass
 
             self._logged_in = True
             logger.info("browser_scraper.cookies_restored", count=len(cookie_list))
@@ -320,7 +323,7 @@ class BrowserScraper:
 
         except Exception as e:
             log.error("browser_scraper.error", error=str(e))
-            raise ScrapingError(f"Browser error: {e}")
+            raise ScrapingError(f"Browser error: {e}") from e
 
     async def _wait_for_page_load(self, page, max_seconds: int = 30) -> str:
         """
@@ -328,7 +331,7 @@ class BrowserScraper:
 
         Returns the HTML content when ready.
         """
-        for i in range(max_seconds // 2):
+        for _i in range(max_seconds // 2):
             await asyncio.sleep(2)
 
             try:
@@ -355,8 +358,6 @@ class BrowserScraper:
         """Shut down the browser and save cookies."""
         if self._browser is not None:
             await self._save_cookies()
-            try:
+            with suppress(Exception):
                 self._browser.stop()
-            except Exception:
-                pass
             self._browser = None
