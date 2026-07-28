@@ -92,5 +92,8 @@ class TestSingleFeatures:
 
         assert "vehicle_age" in features
         assert "km_per_year" in features
-        assert "price_zscore" in features
-        assert features["price_zscore"] == pytest.approx(1.0, abs=0.01)
+        # Asking price is the target; price-derived inputs would leak it.
+        assert "price_zscore" not in features
+        assert "price_percentile" not in features
+        assert "city_price_ratio" not in features
+        assert features["peer_count"] == 15
