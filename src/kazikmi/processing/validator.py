@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
-
-from pydantic import BaseModel, Field, field_validator, model_validator
+from typing import TYPE_CHECKING
 
 import structlog
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 logger = structlog.get_logger()
+
+if TYPE_CHECKING:
+    from kazikmi.ingestion.parser import RawListingData
 
 CURRENT_YEAR = datetime.now().year
 
@@ -63,7 +66,7 @@ class ValidatedListing(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def cross_field_validation(self) -> "ValidatedListing":
+    def cross_field_validation(self) -> ValidatedListing:
         """
         Cross-field validation and quality scoring.
 
@@ -124,14 +127,13 @@ def clean_int(text: str | None) -> int | None:
     return int(digits) if digits else None
 
 
-def validate_raw_listing(raw: "RawListingData") -> ValidatedListing | None:  # type: ignore[name-defined]
+def validate_raw_listing(raw: RawListingData) -> ValidatedListing | None:
     """
     Convert raw parsed data to validated listing.
 
     Returns None only if critical fields (title, price, year) are missing
     or entirely unparseable.
     """
-    from kazikmi.ingestion.parser import RawListingData
 
     try:
         price = clean_int(raw.price_text)

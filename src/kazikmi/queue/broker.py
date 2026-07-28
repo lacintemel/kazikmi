@@ -38,6 +38,7 @@ app.conf.update(
         "kazikmi.queue.tasks.compute_features": {"queue": "ml"},
         "kazikmi.queue.tasks.run_predictions": {"queue": "ml"},
         "kazikmi.queue.tasks.train_valuation_model": {"queue": "ml"},
+        "kazikmi.queue.tasks.check_price_alerts": {"queue": "scraping"},
         "kazikmi.queue.tasks.crawl_segment": {"queue": "scraping"},
     },
 
@@ -66,3 +67,8 @@ app.conf.update(
     task_default_retry_delay=30,
     task_max_retries=3,
 )
+
+# Celery Beat loads this module as the application entry point. Importing the
+# schedule after `app` is fully configured registers all periodic jobs without
+# creating an initialization cycle.
+from kazikmi.queue import scheduler as _scheduler  # noqa: E402,F401

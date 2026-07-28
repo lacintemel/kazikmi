@@ -247,7 +247,7 @@ class VehicleNormalizer:
         return None
 
     @classmethod
-    def from_json(cls, brands_path: Path | None = None) -> "VehicleNormalizer":
+    def from_json(cls, brands_path: Path | None = None) -> VehicleNormalizer:
         """
         Create a VehicleNormalizer from JSON seed data files.
 

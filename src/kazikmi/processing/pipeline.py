@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 import pandas as pd
@@ -67,8 +67,7 @@ def prepare_for_cleaning(payload: dict[str, Any]) -> dict[str, Any] | None:
     )
 
     nlp = DescriptionAnalyzer().analyze(listing.get("description"))
-    nlp.signals["trust_score"] = nlp.trust_score
-    listing["nlp_signals"] = nlp.signals
+    listing["nlp_signals"] = {**nlp.signals, "trust_score": nlp.trust_score}
     listing["positive_signal_count"] = nlp.positive_count
     listing["negative_signal_count"] = nlp.negative_count
     listing["quality_score"] = min(
@@ -220,11 +219,12 @@ async def clean_staged_batch(
 
             for data in result.cleaned.to_dict(orient="records"):
                 staging_id = int(data.pop("_staging_id"))
+                data = _json_safe(data)
                 row = by_id[staging_id]
                 await promote_listing(session, data)
                 row.status = "promoted"
                 row.processed_at = datetime.now()
-                row.pipeline_run_id = run.id
+                row.processing_run_id = run.id
                 promoted += 1
 
             for rejected in result.rejected.to_dict(orient="records"):
@@ -233,7 +233,7 @@ async def clean_staged_batch(
                     continue
                 row = by_id[int(staging_value)]
                 reason = str(rejected.pop("_removal_reason", "market_filter_rejected"))
-                await _reject(session, row, run.id, reason, rejected)
+                await _reject(session, row, run.id, reason, _json_safe(rejected))
                 rejected_count += 1
 
         run.status = "completed"
@@ -265,7 +265,7 @@ async def _reject(
     row.status = "rejected"
     row.rejection_reason = reason
     row.processed_at = datetime.now()
-    row.pipeline_run_id = run_id
+    row.processing_run_id = run_id
     session.add(
         RejectedListing(
             raw_listing_id=row.id,
@@ -274,3 +274,21 @@ async def _reject(
             payload=payload,
         )
     )
+
+
+def _json_safe(value: Any) -> Any:
+    """Convert Pandas/NumPy values to JSONB-safe Python primitives."""
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+    if hasattr(value, "item"):
+        return value.item()
+    return value

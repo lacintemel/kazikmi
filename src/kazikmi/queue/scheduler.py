@@ -57,4 +57,10 @@ app.conf.beat_schedule = {
         "kwargs": {"minimum_rows": 100},
         "options": {"queue": "ml"},
     },
+    "check-price-alerts-every-6-hours": {
+        "task": "kazikmi.queue.tasks.check_price_alerts",
+        "schedule": crontab(minute=30, hour="*/6"),
+        "kwargs": {"limit": 100},
+        "options": {"queue": "scraping"},
+    },
 }

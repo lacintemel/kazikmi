@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 
 import structlog
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kazikmi.models.listing import Listing
@@ -22,7 +22,7 @@ from kazikmi.models.listing import Listing
 logger = structlog.get_logger()
 
 
-class DuplicateType(str, Enum):
+class DuplicateType(StrEnum):
     EXACT = "exact"           # Same external_id
     NEAR_EXACT = "near_exact"  # Same fingerprint
     FUZZY = "fuzzy"           # Similar enough to be suspicious
@@ -197,7 +197,7 @@ class Deduplicator:
                 existing_listing_id=lid,
                 duplicate_type=DuplicateType.FUZZY,
                 confidence=0.7,
-                details=f"Similar: same model/year, price ±5%, km ±500",
+                details="Similar: same model/year, price ±5%, km ±500",
             )
             for lid in ids
         ]

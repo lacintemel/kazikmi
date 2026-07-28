@@ -42,9 +42,24 @@ def crawl_segment(self, filters: dict | None = None, max_pages: int = 50):
     This is the entry point: a scheduled task calls crawl_segment()
     which discovers URLs and creates scrape_listing() tasks.
     """
-    from kazikmi.ingestion.crawler import ListingCrawler
-
     async def _crawl():
+        from datetime import datetime
+
+        from kazikmi.db import get_session_factory
+        from kazikmi.ingestion.crawler import ListingCrawler
+        from kazikmi.models.operations import PipelineRun
+
+        factory = get_session_factory()
+        async with factory() as session:
+            run = PipelineRun(
+                job_type="crawl_segment",
+                status="running",
+                scope={"filters": filters, "max_pages": max_pages},
+            )
+            session.add(run)
+            await session.commit()
+            run_id = run.id
+
         crawler = ListingCrawler()
         try:
             urls = await crawler.crawl(filters=filters, max_pages=max_pages)
@@ -52,9 +67,26 @@ def crawl_segment(self, filters: dict | None = None, max_pages: int = 50):
 
             # Enqueue each URL for scraping
             for url in urls:
-                scrape_listing.delay(url)
+                scrape_listing.delay(url, run_id)
 
-            return {"urls_found": len(urls), "filters": filters}
+            async with factory() as session:
+                stored_run = await session.get(PipelineRun, run_id)
+                if stored_run:
+                    stored_run.status = "completed"
+                    stored_run.counters = {"urls_found": len(urls)}
+                    stored_run.finished_at = datetime.now()
+                    await session.commit()
+
+            return {"run_id": run_id, "urls_found": len(urls), "filters": filters}
+        except Exception as exc:
+            async with factory() as session:
+                stored_run = await session.get(PipelineRun, run_id)
+                if stored_run:
+                    stored_run.status = "failed"
+                    stored_run.error = str(exc)
+                    stored_run.finished_at = datetime.now()
+                    await session.commit()
+            raise
         finally:
             await crawler.close()
 
@@ -62,7 +94,7 @@ def crawl_segment(self, filters: dict | None = None, max_pages: int = 50):
         return _run_async(_crawl())
     except Exception as exc:
         logger.error("task.crawl_segment.failed", error=str(exc), filters=filters)
-        raise self.retry(exc=exc, countdown=60)
+        raise self.retry(exc=exc, countdown=60) from exc
 
 
 @app.task(
@@ -72,7 +104,7 @@ def crawl_segment(self, filters: dict | None = None, max_pages: int = 50):
     max_retries=3,
     rate_limit="60/m",
 )
-def scrape_listing(self, url: str):
+def scrape_listing(self, url: str, pipeline_run_id: int | None = None):
     """
     Scrape a single listing URL and pass to processing.
 
@@ -95,13 +127,13 @@ def scrape_listing(self, url: str):
             )
 
             # Persist raw data first; trusted insertion happens after batch cleaning.
-            stage_listing.delay(raw_data.__dict__)
+            stage_listing.delay(raw_data.__dict__, pipeline_run_id)
 
             return {"status": "parsed", "external_id": raw_data.external_id}
 
-        except BlockedError:
+        except BlockedError as exc:
             logger.error("task.scrape_listing.blocked", url=url)
-            raise self.retry(countdown=300)  # Wait 5 min if blocked
+            raise self.retry(countdown=300) from exc  # Wait 5 min if blocked
 
         except ParsingError as e:
             logger.warning("task.scrape_listing.parse_failed", url=url, error=str(e))
@@ -114,7 +146,7 @@ def scrape_listing(self, url: str):
         return _run_async(_scrape())
     except Exception as exc:
         logger.error("task.scrape_listing.failed", url=url, error=str(exc))
-        raise self.retry(exc=exc, countdown=30)
+        raise self.retry(exc=exc, countdown=30) from exc
 
 
 @app.task(
@@ -142,7 +174,7 @@ def stage_listing(self, raw_data: dict, pipeline_run_id: int | None = None):
         return _run_async(_stage())
     except Exception as exc:
         logger.error("task.stage_listing.failed", error=str(exc))
-        raise self.retry(exc=exc, countdown=30)
+        raise self.retry(exc=exc, countdown=30) from exc
 
 
 @app.task(
@@ -156,7 +188,7 @@ def process_listing(self, raw_data: dict):
     try:
         return stage_listing.run(raw_data)
     except Exception as exc:
-        raise self.retry(exc=exc, countdown=30)
+        raise self.retry(exc=exc, countdown=30) from exc
 
 
 @app.task(
@@ -169,7 +201,10 @@ def clean_staged_listings(self, batch_size: int = 2000):
     """Batch-clean staged rows, audit rejections and promote trusted rows."""
 
     async def _clean():
+        from datetime import datetime
+
         from kazikmi.db import get_session_factory
+        from kazikmi.models.operations import PipelineRun
         from kazikmi.processing.pipeline import clean_staged_batch
 
         factory = get_session_factory()
@@ -178,15 +213,25 @@ def clean_staged_listings(self, batch_size: int = 2000):
                 result = await clean_staged_batch(session, batch_size=batch_size)
                 await session.commit()
                 return result
-            except Exception:
+            except Exception as exc:
                 await session.rollback()
+                session.add(
+                    PipelineRun(
+                        job_type="clean_staged",
+                        status="failed",
+                        scope={"batch_size": batch_size},
+                        error=str(exc),
+                        finished_at=datetime.now(),
+                    )
+                )
+                await session.commit()
                 raise
 
     try:
         return _run_async(_clean())
     except Exception as exc:
         logger.error("task.clean_staged.failed", error=str(exc))
-        raise self.retry(exc=exc, countdown=120)
+        raise self.retry(exc=exc, countdown=120) from exc
 
 
 @app.task(
@@ -270,3 +315,74 @@ def train_valuation_model(
                 raise
 
     return _run_async(_train())
+
+
+@app.task(
+    name="kazikmi.queue.tasks.check_price_alerts",
+    queue="scraping",
+    rate_limit="30/m",
+)
+def check_price_alerts(limit: int = 100):
+    """Refresh active alerts and deliver thresholds through configured SMTP."""
+
+    async def _check():
+
+        from sqlalchemy import select
+
+        from kazikmi.db import get_session_factory
+        from kazikmi.ingestion.parser import ListingParser
+        from kazikmi.ingestion.scraper import Scraper
+        from kazikmi.models.operations import PriceAlert
+        from kazikmi.notifications import send_price_alert_email
+        from kazikmi.processing.validator import validate_raw_listing
+
+        factory = get_session_factory()
+        checked = triggered = 0
+        scraper = Scraper()
+        try:
+            async with factory() as session:
+                alerts = list(
+                    (
+                        await session.execute(
+                            select(PriceAlert)
+                            .where(PriceAlert.is_active.is_(True))
+                            .order_by(PriceAlert.last_checked_at.asc().nullsfirst())
+                            .limit(limit)
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                parser = ListingParser()
+                for alert in alerts:
+                    try:
+                        html = await scraper.fetch(alert.listing_url)
+                        raw = parser.parse(html, alert.listing_url)
+                        validated = validate_raw_listing(raw)
+                        if validated is None:
+                            continue
+                        current_price = validated.price
+                        alert.last_seen_price = current_price
+                        alert.last_checked_at = datetime.now()
+                        checked += 1
+                        if current_price <= alert.target_price:
+                            delivered = send_price_alert_email(
+                                recipient=alert.email,
+                                listing_url=alert.listing_url,
+                                current_price=current_price,
+                                target_price=alert.target_price,
+                            )
+                            if delivered:
+                                alert.triggered_at = datetime.now()
+                                alert.is_active = False
+                                triggered += 1
+                    except Exception as exc:
+                        logger.warning(
+                            "task.price_alert.failed", alert_id=alert.id, error=str(exc)
+                        )
+                await session.commit()
+        finally:
+            await scraper.close()
+        return {"checked": checked, "triggered": triggered}
+
+    return _run_async(_check())
