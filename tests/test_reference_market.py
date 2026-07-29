@@ -1,6 +1,7 @@
 """Tests for local reference-data matching and its API route."""
 
 from pathlib import Path
+from statistics import median
 
 import pandas as pd
 from fastapi.testclient import TestClient
@@ -46,6 +47,32 @@ def _write_reference_data(path: Path) -> None:
     pd.DataFrame(rows).to_csv(path, index=False, compression="gzip")
 
 
+def _write_km_sensitive_data(path: Path) -> None:
+    rows = []
+    for index in range(45):
+        year = 2020 + index % 3
+        km = 20_000 + index * 5_000
+        year_factor = 1.06 ** (year - 2021)
+        km_factor = 0.985 ** ((km - 20_000) / 10_000)
+        rows.append(
+            {
+                "reference_id": index + 1,
+                "brand": "Örnek",
+                "series": "Test Serisi",
+                "package": "Standart",
+                "year": year,
+                "km": km,
+                "transmission": "Otomatik",
+                "fuel_type": "Benzin",
+                "damage_level": 0,
+                "price": round(2_000_000 * year_factor * km_factor),
+                "source_confidence": "Yüksek",
+                "reference_period": "2026-06",
+            }
+        )
+    pd.DataFrame(rows).to_csv(path, index=False, compression="gzip")
+
+
 def test_find_reference_peers_matches_turkish_names_and_narrows_package(tmp_path: Path):
     path = tmp_path / "reference.csv.gz"
     _write_reference_data(path)
@@ -72,6 +99,36 @@ def test_find_reference_peers_matches_turkish_names_and_narrows_package(tmp_path
     assert len(match.peers) == 3
     assert match.peers[0].price == 1_420_000
     assert match.reference_period == "2026-06"
+
+
+def test_fair_value_moves_down_as_target_mileage_increases(tmp_path: Path):
+    path = tmp_path / "km-sensitive.csv.gz"
+    _write_km_sensitive_data(path)
+    load_reference_market.cache_clear()
+
+    def find_for(km: int):
+        return find_reference_peers(
+            path,
+            ReferenceVehicle(
+                brand="Örnek",
+                series="Test Serisi",
+                package="Standart",
+                year=2021,
+                km=km,
+                fuel_type="Benzin",
+                transmission="Otomatik",
+            ),
+            max_peers=15,
+        )
+
+    low_km = find_for(40_000)
+    high_km = find_for(160_000)
+    low_median = median(peer.km_adjusted_price for peer in low_km.peers)
+    high_median = median(peer.km_adjusted_price for peer in high_km.peers)
+
+    assert low_km.km_adjustment_pct_per_10k < 0
+    assert high_km.km_adjustment_pct_per_10k == low_km.km_adjustment_pct_per_10k
+    assert high_median < low_median * 0.90
 
 
 def test_reference_analysis_uses_only_local_imported_data(tmp_path: Path):

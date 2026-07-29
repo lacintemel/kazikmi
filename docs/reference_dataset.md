@@ -50,6 +50,16 @@ kararı olarak etkinleştirilmedi. Yerel MVP, seçtiği emsalleri kullanıcıya
 gösteren robust medyanı kullanır; model deneyi ileride gerçek tarihli/gözlenmiş
 fiyat verisi geldiğinde karşılaştırma tabanı olarak saklanır.
 
+## Kilometre normalizasyonu
+
+Çevrimdışı analiz yalnızca yakın kilometreli kayıtları seçmekle kalmaz. Aynı
+marka/seri ve yeterli veri varsa paket, yakıt ve vites kapsamındaki log-fiyat ile
+kilometre ilişkisini robust Huber regresyonuyla hesaplar; model yılı ayrıca
+kontrol değişkenidir. Her emsal fiyatı hedef aracın kilometresine taşındıktan
+sonra medyan ve adil fiyat aralığı üretilir. Pozitif veya aşırı eğimler uygulanmaz
+ve tek bir emsaldeki düzeltme `%30` ile sınırlıdır. API yanıtı hem kaynak tahmini
+fiyatı hem de kilometreye uyarlanmış fiyatı ayrı alanlarda gösterir.
+
 ## Kaynak ve kullanım notu
 
 Sağlanan rapor, orijinal veri için Kaggle’daki “Used Car Prices Dataset Turkey” veri setini ([Mehmet Tanrıverdi](https://www.kaggle.com/mehmettanriverdi)),

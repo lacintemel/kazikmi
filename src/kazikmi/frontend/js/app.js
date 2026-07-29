@@ -110,9 +110,21 @@ function readTargetVehicle() {
 }
 
 function validateTarget(target) {
-    if (!target.brand || !target.model || !Number.isInteger(target.year) ||
-        !Number.isInteger(target.km) || !Number.isInteger(target.price) || target.price <= 0) {
+    const form = document.getElementById('manualAnalysisForm');
+    if (!form.reportValidity()) {
+        throw new Error('Kırmızıyla işaretlenen zorunlu veya geçersiz alanları düzeltin.');
+    }
+    if (!target.brand || !target.model) {
         throw new Error('Hedef aracın marka, model, yıl, kilometre ve fiyat alanlarını doldurun.');
+    }
+    if (!Number.isInteger(target.year) || target.year < 1950 || target.year > 2100) {
+        throw new Error('Yıl 1950 ile 2100 arasında olmalıdır.');
+    }
+    if (!Number.isInteger(target.km) || target.km < 0 || target.km > 2000000) {
+        throw new Error('Kilometre 0 ile 2.000.000 arasında olmalıdır.');
+    }
+    if (!Number.isInteger(target.price) || target.price <= 0 || target.price > 100000000) {
+        throw new Error('İstenen fiyat 1 ile 100.000.000 TL arasında olmalıdır.');
     }
 }
 
@@ -180,7 +192,27 @@ async function analyzeReference() {
 function apiErrorMessage(body, status) {
     if (typeof body.detail === 'string') return body.detail;
     if (Array.isArray(body.detail)) {
-        return body.detail.map(item => item.msg).join(' · ');
+        const fieldLabels = {
+            brand: 'Marka', model: 'Model', package: 'Paket', year: 'Yıl', km: 'Kilometre',
+            price: 'İstenen fiyat', city: 'Şehir', fuel_type: 'Yakıt', transmission: 'Vites',
+            damage_level: 'Hasar seviyesi', reference_url: 'Referans linki', comparables: 'Emsaller',
+        };
+        const typeMessages = {
+            missing: 'zorunludur', greater_than: 'sıfırdan büyük olmalıdır',
+            greater_than_equal: 'minimum değerin altında', less_than_equal: 'maksimum değeri aşıyor',
+            string_too_long: 'çok uzun', string_too_short: 'çok kısa',
+            url_parsing: 'geçerli bir bağlantı değil', int_parsing: 'tam sayı olmalıdır',
+        };
+        return body.detail.map(item => {
+            const location = Array.isArray(item.loc) ? item.loc : [];
+            const field = [...location].reverse().find(part => typeof part === 'string' && part !== 'body');
+            const label = fieldLabels[field] || field || 'Gönderilen alan';
+            let message = typeMessages[item.type];
+            if (!message && item.type === 'value_error') {
+                message = String(item.msg || '').replace(/^Value error,\s*/i, '');
+            }
+            return `${label}: ${message || item.msg || 'geçersiz değer'}`;
+        }).join(' · ');
     }
     return `Sunucu hatası (${status})`;
 }
@@ -368,12 +400,15 @@ function renderAlternatives(alternatives) {
     }
     container.innerHTML = alternatives.map(item => {
         const url = safeReferenceUrl(item.url);
+        const adjustedPrice = item.km_adjusted_price && item.km_adjusted_price !== item.price
+            ? `<div class="alt-reason">Hedef km'ye uyarlanmış: ${formatPrice(item.km_adjusted_price)}</div>`
+            : '';
         const content = `
             <div class="alt-info">
                 <div class="alt-title">${escapeHtml(item.title || 'Emsal araç')}</div>
                 <div class="alt-meta">${escapeHtml(`${item.year} · ${item.km !== null ? `${formatNumber(item.km)} km` : 'km yok'} · ${item.city || 'şehir yok'}`)}</div>
             </div>
-            <div><div class="alt-price">${formatPrice(item.price)}</div><div class="alt-reason">${escapeHtml(item.why || '')}</div></div>`;
+            <div><div class="alt-price">${formatPrice(item.price)}</div>${adjustedPrice}<div class="alt-reason">${escapeHtml(item.why || '')}</div></div>`;
         return url
             ? `<a class="alt-item" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${content}</a>`
             : `<div class="alt-item">${content}</div>`;

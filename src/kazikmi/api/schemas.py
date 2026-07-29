@@ -168,6 +168,7 @@ class AlternativeDetail(BaseModel):
     url: str | None = None
     title: str | None = None
     price: int
+    km_adjusted_price: int | None = None
     year: int
     km: int | None = None
     city: str | None = None

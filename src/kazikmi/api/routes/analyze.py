@@ -82,6 +82,7 @@ def _build_manual_response(
     seller_type: str = "Manuel giriş",
     extra_explanations: list[str] | None = None,
     confidence_cap: float | None = None,
+    display_comparables: list[ManualComparableInput] | None = None,
 ) -> AnalysisResponse:
     target = request.target
     decision = valuate_manual_comparables(
@@ -114,19 +115,25 @@ def _build_manual_response(
     alternatives: list[AlternativeDetail] = []
     for index in decision.accepted_indexes:
         comparable = request.comparables[index]
-        score, breakdown = _comparable_similarity(target, comparable)
+        display_comparable = (
+            display_comparables[index] if display_comparables is not None else comparable
+        )
+        score, breakdown = _comparable_similarity(target, display_comparable)
         median_delta = (comparable.price - decision.predicted_price) / decision.predicted_price * 100
         direction = "üstünde" if median_delta >= 0 else "altında"
         alternatives.append(
             AlternativeDetail(
                 listing_id=index + 1,
-                url=comparable.reference_url,
-                title=comparable.title or f"Manuel emsal {index + 1}",
-                price=comparable.price,
-                year=comparable.year,
-                km=comparable.km,
-                city=comparable.city,
-                damage_level=comparable.damage_level,
+                url=display_comparable.reference_url,
+                title=display_comparable.title or f"Manuel emsal {index + 1}",
+                price=display_comparable.price,
+                km_adjusted_price=(
+                    comparable.price if comparable.price != display_comparable.price else None
+                ),
+                year=display_comparable.year,
+                km=display_comparable.km,
+                city=display_comparable.city,
+                damage_level=display_comparable.damage_level,
                 recommendation_score=score,
                 score_breakdown=breakdown,
                 why=f"Emsal medyanının %{abs(median_delta):.1f} {direction}",
@@ -244,7 +251,7 @@ async def analyze_offline_reference(
     except ReferenceVehicleNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    comparables = [
+    display_comparables = [
         ManualComparableInput(
             title=f"{peer.title} · Referans #{peer.reference_id}",
             price=peer.price,
@@ -254,6 +261,10 @@ async def analyze_offline_reference(
         )
         for peer in match.peers
     ]
+    comparables = [
+        comparable.model_copy(update={"price": peer.km_adjusted_price})
+        for comparable, peer in zip(display_comparables, match.peers, strict=True)
+    ]
     manual_request = ManualAnalysisRequest(target=target, comparables=comparables)
     analysis_key = f"reference-{uuid4().hex}"
     matched_name = " ".join(
@@ -262,15 +273,22 @@ async def analyze_offline_reference(
         if value
     )
     confidence_cap = min(0.82, 0.55 + 0.30 * match.source_reliability)
+    km_explanation = (
+        f"Kilometre etkisi yerel veriden her 10.000 km için %{abs(match.km_adjustment_pct_per_10k):.2f} düşüş olarak hesaplandı; emsaller hedef kilometreye uyarlandı"
+        if match.km_adjustment_pct_per_10k < 0
+        else "Bu araç grubunda güvenilir kilometre eğrisi oluşmadı; yalnızca en yakın kilometreli emsaller kullanıldı"
+    )
     response = _build_manual_response(
         manual_request,
         analysis_key=analysis_key,
         method="offline_reference_median",
         seller_type="Çevrimdışı referans veri",
         confidence_cap=round(confidence_cap, 2),
+        display_comparables=display_comparables,
         extra_explanations=[
             f"{matched_name} için {match.pool_size} aday içinden en yakın {len(match.peers)} kayıt seçildi",
             f"Referans dönemi {match.reference_period}; fiyatlar canlı ilan değil, 2026 tahmin verisidir",
+            km_explanation,
             f"Kullanılan filtreler: {', '.join(match.filters_used)}",
         ],
     )
