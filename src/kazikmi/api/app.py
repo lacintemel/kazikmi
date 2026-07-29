@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from kazikmi import __version__
 from kazikmi.api.middleware import AnalysisRateLimitMiddleware
+from kazikmi.api.routes import admin, analyze, health, listings, product
 from kazikmi.config import get_settings
 from kazikmi.db import dispose_engine
 from kazikmi.models.listing import Listing, ListingFeatures  # noqa: F401
@@ -31,8 +32,6 @@ from kazikmi.models.operations import (  # noqa: F401
 from kazikmi.models.prediction import Prediction, Recommendation  # noqa: F401
 from kazikmi.models.price_history import PriceHistory  # noqa: F401
 from kazikmi.models.vehicle import Brand, Model, Package  # noqa: F401
-
-from kazikmi.api.routes import admin, analyze, health, listings, product
 
 logger = structlog.get_logger()
 
