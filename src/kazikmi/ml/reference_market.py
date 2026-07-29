@@ -51,6 +51,19 @@ class ReferenceVehicle:
 
 
 @dataclass(frozen=True)
+class ReferenceOptions:
+    brands: tuple[str, ...]
+    series: tuple[str, ...]
+    packages: tuple[str, ...]
+    years: tuple[int, ...]
+    fuel_types: tuple[str, ...]
+    transmissions: tuple[str, ...]
+    selected_brand: str | None = None
+    selected_series: str | None = None
+    selected_package: str | None = None
+
+
+@dataclass(frozen=True)
 class ReferencePeer:
     reference_id: int
     title: str
@@ -114,18 +127,165 @@ def load_reference_market(path_text: str) -> pd.DataFrame:
     return frame
 
 
-def _best_label(query: str, labels: list[str], *, cutoff: float) -> str | None:
+def _exact_label(query: str, labels: list[str]) -> str | None:
+    """Resolve spelling/case normalization but never accept a different catalog value."""
     normalized_to_label = {normalize_name(label): label for label in labels if normalize_name(label)}
-    normalized_query = normalize_name(query)
-    if normalized_query in normalized_to_label:
-        return normalized_to_label[normalized_query]
-    result = process.extractOne(
-        normalized_query,
+    return normalized_to_label.get(normalize_name(query))
+
+
+def _closest_labels(query: str, labels: list[str], *, limit: int = 5) -> list[str]:
+    normalized_to_label = {normalize_name(label): label for label in labels if normalize_name(label)}
+    matches = process.extract(
+        normalize_name(query),
         normalized_to_label.keys(),
         scorer=fuzz.WRatio,
-        score_cutoff=cutoff,
+        limit=limit,
     )
-    return normalized_to_label[result[0]] if result else None
+    return [normalized_to_label[item[0]] for item in matches]
+
+
+def _eligible_labels(series: pd.Series, *, minimum: int) -> tuple[str, ...]:
+    counts = series.dropna().astype(str).value_counts()
+    return tuple(sorted(counts[counts >= minimum].index.tolist(), key=normalize_name))
+
+
+def get_reference_options(
+    path: Path,
+    *,
+    brand: str | None = None,
+    series: str | None = None,
+    package: str | None = None,
+    minimum_group_size: int = 3,
+) -> ReferenceOptions:
+    """Return dependent combobox values and reject non-catalog selections."""
+    frame = load_reference_market(str(path.resolve()))
+    brands = _eligible_labels(frame["brand"], minimum=minimum_group_size)
+    if brand is None:
+        return ReferenceOptions(
+            brands=brands,
+            series=(),
+            packages=(),
+            years=(),
+            fuel_types=(),
+            transmissions=(),
+        )
+
+    selected_brand = _exact_label(brand, list(brands))
+    if selected_brand is None:
+        suggestions = ", ".join(_closest_labels(brand, list(brands)))
+        raise ReferenceVehicleNotFoundError(
+            f"'{brand}' marka seçeneklerinde yok"
+            + (f". Yakın seçenekler: {suggestions}" if suggestions else "")
+        )
+    scoped = frame.loc[frame["_brand_norm"].eq(normalize_name(selected_brand))]
+    series_options = _eligible_labels(scoped["series"], minimum=minimum_group_size)
+    if series is None:
+        return ReferenceOptions(
+            brands=brands,
+            series=series_options,
+            packages=(),
+            years=(),
+            fuel_types=(),
+            transmissions=(),
+            selected_brand=selected_brand,
+        )
+
+    selected_series = _exact_label(series, list(series_options))
+    if selected_series is None:
+        suggestions = ", ".join(_closest_labels(series, list(series_options)))
+        raise ReferenceVehicleNotFoundError(
+            f"'{selected_brand}' için '{series}' seri seçeneklerinde yok"
+            + (f". Yakın seçenekler: {suggestions}" if suggestions else "")
+        )
+    scoped = scoped.loc[scoped["_series_norm"].eq(normalize_name(selected_series))]
+    package_options = _eligible_labels(scoped["package"], minimum=minimum_group_size)
+    selected_package: str | None = None
+    if package:
+        selected_package = _exact_label(package, list(package_options))
+        if selected_package is None:
+            suggestions = ", ".join(_closest_labels(package, list(package_options)))
+            raise ReferenceVehicleNotFoundError(
+                f"'{selected_series}' için '{package}' paket seçeneklerinde yok"
+                + (f". Yakın seçenekler: {suggestions}" if suggestions else "")
+            )
+        scoped = scoped.loc[scoped["_package_norm"].eq(normalize_name(selected_package))]
+
+    return ReferenceOptions(
+        brands=brands,
+        series=series_options,
+        packages=package_options,
+        years=tuple(sorted(scoped["year"].dropna().astype(int).unique().tolist(), reverse=True)),
+        fuel_types=_eligible_labels(scoped["fuel_type"], minimum=minimum_group_size),
+        transmissions=_eligible_labels(scoped["transmission"], minimum=minimum_group_size),
+        selected_brand=selected_brand,
+        selected_series=selected_series,
+        selected_package=selected_package,
+    )
+
+
+def validate_reference_vehicle(
+    path: Path,
+    target: ReferenceVehicle,
+    *,
+    minimum_group_size: int = 3,
+) -> ReferenceVehicle:
+    """Canonicalize a target only when every supplied category exists in the catalog."""
+    options = get_reference_options(
+        path,
+        brand=target.brand,
+        series=target.series,
+        package=target.package,
+        minimum_group_size=minimum_group_size,
+    )
+    if target.year not in options.years:
+        nearby_years = sorted(options.years, key=lambda value: abs(value - target.year))[:5]
+        raise ReferenceVehicleNotFoundError(
+            f"{options.selected_brand} {options.selected_series} için "
+            f"{target.year} yıl seçeneklerinde yok"
+            + (
+                f". Yakın seçenekler: {', '.join(map(str, nearby_years))}"
+                if nearby_years
+                else ""
+            )
+        )
+
+    matched_fuel: str | None = None
+    if target.fuel_type:
+        matched_fuel = _exact_label(target.fuel_type, list(options.fuel_types))
+        if matched_fuel is None:
+            valid_fuels = ", ".join(options.fuel_types)
+            raise ReferenceVehicleNotFoundError(
+                f"'{target.fuel_type}' yakıt seçeneklerinde yok"
+                + (f". Geçerli seçenekler: {valid_fuels}" if valid_fuels else "")
+            )
+
+    matched_transmission: str | None = None
+    if target.transmission:
+        matched_transmission = _exact_label(
+            target.transmission,
+            list(options.transmissions),
+        )
+        if matched_transmission is None:
+            valid_transmissions = ", ".join(options.transmissions)
+            raise ReferenceVehicleNotFoundError(
+                f"'{target.transmission}' vites seçeneklerinde yok"
+                + (
+                    f". Geçerli seçenekler: {valid_transmissions}"
+                    if valid_transmissions
+                    else ""
+                )
+            )
+
+    return ReferenceVehicle(
+        brand=options.selected_brand or target.brand,
+        series=options.selected_series or target.series,
+        package=options.selected_package,
+        year=target.year,
+        km=target.km,
+        fuel_type=matched_fuel,
+        transmission=matched_transmission,
+        damage_level=target.damage_level,
+    )
 
 
 def _filter_when_populated(
@@ -198,34 +358,30 @@ def find_reference_peers(
     max_peers: int = 15,
 ) -> ReferenceMatch:
     """Return the closest rows without making any network request."""
+    target = validate_reference_vehicle(
+        path,
+        target,
+        minimum_group_size=min_peers,
+    )
     frame = load_reference_market(str(path.resolve()))
 
-    matched_brand = _best_label(target.brand, frame["brand"].dropna().unique().tolist(), cutoff=85)
+    brand_options = list(_eligible_labels(frame["brand"], minimum=min_peers))
+    matched_brand = _exact_label(target.brand, brand_options)
     if matched_brand is None:
-        suggestions = process.extract(
-            normalize_name(target.brand),
-            frame["_brand_norm"].dropna().unique().tolist(),
-            scorer=fuzz.WRatio,
-            limit=3,
-        )
-        suffix = ", ".join(item[0] for item in suggestions)
+        suffix = ", ".join(_closest_labels(target.brand, brand_options, limit=3))
         raise ReferenceVehicleNotFoundError(
-            f"'{target.brand}' markası referans veride bulunamadı"
-            + (f". Yakın değerler: {suffix}" if suffix else "")
+            f"'{target.brand}' marka seçeneklerinde yok"
+            + (f". Yakın seçenekler: {suffix}" if suffix else "")
         )
     candidates = frame.loc[frame["_brand_norm"].eq(normalize_name(matched_brand))].copy()
 
-    matched_series = _best_label(
-        target.series,
-        candidates["series"].dropna().unique().tolist(),
-        cutoff=72,
-    )
+    series_options = list(_eligible_labels(candidates["series"], minimum=min_peers))
+    matched_series = _exact_label(target.series, series_options)
     if matched_series is None:
-        examples = ", ".join(
-            candidates["series"].value_counts().head(5).index.astype(str).tolist()
-        )
+        examples = ", ".join(_closest_labels(target.series, series_options))
         raise ReferenceVehicleNotFoundError(
-            f"'{matched_brand}' için '{target.series}' serisi bulunamadı. Örnekler: {examples}"
+            f"'{matched_brand}' için '{target.series}' seri seçeneklerinde yok"
+            + (f". Yakın seçenekler: {examples}" if examples else "")
         )
     candidates = candidates.loc[
         candidates["_series_norm"].eq(normalize_name(matched_series))
@@ -235,38 +391,61 @@ def find_reference_peers(
 
     matched_package: str | None = None
     if target.package:
-        package_labels = candidates["package"].dropna().unique().tolist()
-        package_match = _best_label(target.package, package_labels, cutoff=68)
-        if package_match:
-            narrowed, used = _filter_when_populated(
-                candidates,
-                candidates["_package_norm"].eq(normalize_name(package_match)),
-                minimum=min_peers,
+        package_options = list(_eligible_labels(candidates["package"], minimum=min_peers))
+        package_match = _exact_label(target.package, package_options)
+        if package_match is None:
+            suggestions = ", ".join(_closest_labels(target.package, package_options))
+            raise ReferenceVehicleNotFoundError(
+                f"'{matched_series}' için '{target.package}' paket seçeneklerinde yok"
+                + (f". Yakın seçenekler: {suggestions}" if suggestions else "")
             )
-            if used:
-                candidates = narrowed
-                matched_package = package_match
-                filters_used.append("paket")
+        candidates = candidates.loc[
+            candidates["_package_norm"].eq(normalize_name(package_match))
+        ]
+        matched_package = package_match
+        filters_used.append("paket")
+
+    available_years = sorted(candidates["year"].dropna().astype(int).unique().tolist())
+    if target.year not in available_years:
+        nearby_years = sorted(available_years, key=lambda value: abs(value - target.year))[:5]
+        raise ReferenceVehicleNotFoundError(
+            f"{matched_brand} {matched_series} için {target.year} yıl seçeneklerinde yok"
+            + (
+                f". Yakın seçenekler: {', '.join(map(str, nearby_years))}"
+                if nearby_years
+                else ""
+            )
+        )
 
     if target.fuel_type:
-        aliases = _compatible_fuel(target.fuel_type)
-        candidates, used = _filter_when_populated(
-            candidates,
-            candidates["_fuel_type_norm"].isin(aliases),
-            minimum=min_peers,
-        )
-        if used:
-            filters_used.append("yakıt")
+        fuel_options = list(_eligible_labels(candidates["fuel_type"], minimum=min_peers))
+        matched_fuel = _exact_label(target.fuel_type, fuel_options)
+        if matched_fuel is None:
+            options = ", ".join(fuel_options)
+            raise ReferenceVehicleNotFoundError(
+                f"'{target.fuel_type}' yakıt seçeneklerinde yok"
+                + (f". Geçerli seçenekler: {options}" if options else "")
+            )
+        candidates = candidates.loc[
+            candidates["_fuel_type_norm"].eq(normalize_name(matched_fuel))
+        ]
+        filters_used.append("yakıt")
 
     if target.transmission:
-        aliases = _compatible_transmission(target.transmission)
-        candidates, used = _filter_when_populated(
-            candidates,
-            candidates["_transmission_norm"].isin(aliases),
-            minimum=min_peers,
+        transmission_options = list(
+            _eligible_labels(candidates["transmission"], minimum=min_peers)
         )
-        if used:
-            filters_used.append("vites")
+        matched_transmission = _exact_label(target.transmission, transmission_options)
+        if matched_transmission is None:
+            options = ", ".join(transmission_options)
+            raise ReferenceVehicleNotFoundError(
+                f"'{target.transmission}' vites seçeneklerinde yok"
+                + (f". Geçerli seçenekler: {options}" if options else "")
+            )
+        candidates = candidates.loc[
+            candidates["_transmission_norm"].eq(normalize_name(matched_transmission))
+        ]
+        filters_used.append("vites")
 
     # Estimate the km curve on a broader but still vehicle-specific scope so a
     # sparse nearest-neighbour set cannot produce an unstable adjustment.

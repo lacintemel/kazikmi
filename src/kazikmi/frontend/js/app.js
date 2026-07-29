@@ -4,11 +4,137 @@ const API_BASE = '';
 const SAVED_KEY = 'kazikmi.savedAnalyses.v1';
 const VISITOR_KEY = 'kazikmi.visitorId';
 let currentAnalysis = null;
+let catalogOptions = {
+    brands: [], series: [], packages: [], years: [], fuel_types: [], transmissions: [],
+};
+let catalogRefreshId = 0;
 
 document.addEventListener('DOMContentLoaded', () => {
     for (let index = 0; index < 5; index += 1) addComparableRow();
     renderSavedAnalyses();
+    initializeReferenceSelectors();
 });
+
+function normalizeCatalogValue(value) {
+    return String(value ?? '')
+        .replaceAll('ı', 'i')
+        .replaceAll('İ', 'I')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLocaleLowerCase('tr-TR')
+        .trim()
+        .replace(/\s+/g, ' ');
+}
+
+function exactCatalogValue(value, options) {
+    const normalized = normalizeCatalogValue(value);
+    return options.find(option => normalizeCatalogValue(option) === normalized) ?? null;
+}
+
+function renderDatalist(id, values) {
+    const list = document.getElementById(id);
+    list.replaceChildren(...values.map(value => {
+        const option = document.createElement('option');
+        option.value = String(value);
+        return option;
+    }));
+}
+
+function renderCatalogOptions(options) {
+    catalogOptions = options;
+    renderDatalist('brandOptions', options.brands || []);
+    renderDatalist('seriesOptions', options.series || []);
+    renderDatalist('packageOptions', options.packages || []);
+    renderDatalist('yearOptions', options.years || []);
+    renderDatalist('fuelOptions', options.fuel_types || []);
+    renderDatalist('transmissionOptions', options.transmissions || []);
+}
+
+async function requestReferenceOptions(params = {}) {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+        if (value) query.set(key, value);
+    });
+    const suffix = query.size ? `?${query.toString()}` : '';
+    const response = await fetch(`${API_BASE}/api/v1/reference-options${suffix}`);
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(apiErrorMessage(body, response.status));
+    return body;
+}
+
+function clearTargetFields(ids) {
+    ids.forEach(id => {
+        document.getElementById(id).value = '';
+    });
+}
+
+async function refreshCatalogScope() {
+    const refreshId = ++catalogRefreshId;
+    const brandInput = document.getElementById('targetBrand');
+    const modelInput = document.getElementById('targetModel');
+    const packageInput = document.getElementById('targetPackage');
+    const rootOptions = catalogOptions.brands.length
+        ? catalogOptions
+        : await requestReferenceOptions();
+    const brand = exactCatalogValue(brandInput.value, rootOptions.brands || []);
+    if (!brand) {
+        if (refreshId === catalogRefreshId) {
+            renderCatalogOptions({ ...rootOptions, series: [], packages: [], years: [], fuel_types: [], transmissions: [] });
+        }
+        return;
+    }
+
+    const brandOptions = await requestReferenceOptions({ brand });
+    if (refreshId !== catalogRefreshId) return;
+    brandInput.value = brandOptions.selected_brand;
+    const series = exactCatalogValue(modelInput.value, brandOptions.series || []);
+    if (!series) {
+        renderCatalogOptions(brandOptions);
+        return;
+    }
+
+    const baseParams = { brand: brandOptions.selected_brand, series };
+    const seriesOptions = await requestReferenceOptions(baseParams);
+    if (refreshId !== catalogRefreshId) return;
+    modelInput.value = seriesOptions.selected_series;
+    const packageValue = packageInput.value.trim();
+    if (!packageValue) {
+        renderCatalogOptions(seriesOptions);
+        return;
+    }
+    const selectedPackage = exactCatalogValue(packageValue, seriesOptions.packages || []);
+    if (!selectedPackage) {
+        renderCatalogOptions(seriesOptions);
+        return;
+    }
+    const packageOptions = await requestReferenceOptions({
+        ...baseParams,
+        package: selectedPackage,
+    });
+    if (refreshId !== catalogRefreshId) return;
+    packageInput.value = packageOptions.selected_package;
+    renderCatalogOptions(packageOptions);
+}
+
+async function initializeReferenceSelectors() {
+    try {
+        renderCatalogOptions(await requestReferenceOptions());
+        document.getElementById('targetBrand').addEventListener('change', () => {
+            clearTargetFields(['targetModel', 'targetPackage', 'targetYear', 'targetFuel', 'targetTransmission']);
+            refreshCatalogScope().catch(error => showError(error.message));
+        });
+        document.getElementById('targetModel').addEventListener('change', () => {
+            clearTargetFields(['targetPackage', 'targetYear', 'targetFuel', 'targetTransmission']);
+            refreshCatalogScope().catch(error => showError(error.message));
+        });
+        document.getElementById('targetPackage').addEventListener('change', () => {
+            clearTargetFields(['targetYear', 'targetFuel', 'targetTransmission']);
+            refreshCatalogScope().catch(error => showError(error.message));
+        });
+    } catch (error) {
+        showError(`Araç seçenekleri yüklenemedi: ${error.message}`);
+    }
+}
 
 function getVisitorId() {
     let visitorId = localStorage.getItem(VISITOR_KEY);
@@ -128,18 +254,58 @@ function validateTarget(target) {
     }
 }
 
+async function validateCatalogTarget(target) {
+    const options = await requestReferenceOptions({
+        brand: target.brand,
+        series: target.model,
+        package: target.package,
+    });
+    if (!options.years.includes(target.year)) {
+        throw new Error(`Yıl: ${target.year} seçilen araç için katalog seçeneklerinde yok.`);
+    }
+    const fuel = target.fuel_type
+        ? exactCatalogValue(target.fuel_type, options.fuel_types)
+        : null;
+    if (target.fuel_type && !fuel) {
+        throw new Error(`Yakıt: “${target.fuel_type}” katalog seçeneklerinde yok.`);
+    }
+    const transmission = target.transmission
+        ? exactCatalogValue(target.transmission, options.transmissions)
+        : null;
+    if (target.transmission && !transmission) {
+        throw new Error(`Vites: “${target.transmission}” katalog seçeneklerinde yok.`);
+    }
+
+    const canonicalTarget = {
+        ...target,
+        brand: options.selected_brand,
+        model: options.selected_series,
+        package: options.selected_package,
+        fuel_type: fuel,
+        transmission,
+    };
+    document.getElementById('targetBrand').value = canonicalTarget.brand;
+    document.getElementById('targetModel').value = canonicalTarget.model;
+    document.getElementById('targetPackage').value = canonicalTarget.package || '';
+    document.getElementById('targetFuel').value = canonicalTarget.fuel_type || '';
+    document.getElementById('targetTransmission').value = canonicalTarget.transmission || '';
+    renderCatalogOptions(options);
+    return canonicalTarget;
+}
+
 async function analyzeManual(event) {
     event.preventDefault();
     const button = document.getElementById('analyzeBtn');
     hideError();
 
     try {
-        const target = readTargetVehicle();
+        let target = readTargetVehicle();
         const comparables = readComparableRows();
         validateTarget(target);
         if (comparables.length < 3) {
             throw new Error('Analiz için en az üç eksiksiz emsal ekleyin.');
         }
+        target = await validateCatalogTarget(target);
 
         button.disabled = true;
         button.innerHTML = '<span class="spinner"></span>Hesaplanıyor…';
@@ -166,8 +332,9 @@ async function analyzeReference() {
     const button = document.getElementById('referenceAnalyzeBtn');
     hideError();
     try {
-        const target = readTargetVehicle();
+        let target = readTargetVehicle();
         validateTarget(target);
+        target = await validateCatalogTarget(target);
         button.disabled = true;
         button.innerHTML = '<span class="spinner"></span>Yerel veri aranıyor…';
         const response = await fetch(`${API_BASE}/api/v1/reference-analysis`, {
@@ -237,6 +404,7 @@ function fillDemoData() {
     document.getElementById('comparableRows').innerHTML = '';
     samples.forEach(addComparableRow);
     hideError();
+    refreshCatalogScope().catch(error => showError(error.message));
 }
 
 function parseCsvLine(line, delimiter) {

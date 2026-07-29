@@ -4,6 +4,7 @@ from pathlib import Path
 from statistics import median
 
 import pandas as pd
+import pytest
 from fastapi.testclient import TestClient
 
 from kazikmi.api.app import app
@@ -11,7 +12,9 @@ from kazikmi.config import get_settings
 from kazikmi.db import get_session
 from kazikmi.ml.reference_market import (
     ReferenceVehicle,
+    ReferenceVehicleNotFoundError,
     find_reference_peers,
+    get_reference_options,
     load_reference_market,
 )
 
@@ -83,7 +86,7 @@ def test_find_reference_peers_matches_turkish_names_and_narrows_package(tmp_path
         ReferenceVehicle(
             brand="bmw",
             series="3 serisi",
-            package="320i sportline",
+            package="320i sport line",
             year=2021,
             km=50_000,
             fuel_type="Benzin",
@@ -99,6 +102,43 @@ def test_find_reference_peers_matches_turkish_names_and_narrows_package(tmp_path
     assert len(match.peers) == 3
     assert match.peers[0].price == 1_420_000
     assert match.reference_period == "2026-06"
+
+
+def test_reference_options_are_dependent_and_typos_are_not_accepted(tmp_path: Path):
+    path = tmp_path / "reference.csv.gz"
+    _write_reference_data(path)
+    load_reference_market.cache_clear()
+
+    root = get_reference_options(path)
+    scoped = get_reference_options(
+        path,
+        brand="bmw",
+        series="3 serisi",
+        package="320i sport line",
+    )
+
+    assert root.brands == ("BMW",)
+    assert scoped.selected_brand == "BMW"
+    assert scoped.selected_series == "3 Serisi"
+    assert scoped.selected_package == "320i Sport Line"
+    assert scoped.years == (2022, 2021, 2020)
+    assert scoped.fuel_types == ("Benzin",)
+    assert scoped.transmissions == ("Otomatik",)
+
+    with pytest.raises(ReferenceVehicleNotFoundError, match="Yakın seçenekler: BMW"):
+        get_reference_options(path, brand="BWM")
+
+    with pytest.raises(ReferenceVehicleNotFoundError, match="320i Sport Line"):
+        find_reference_peers(
+            path,
+            ReferenceVehicle(
+                brand="BMW",
+                series="3 Serisi",
+                package="320i sportline",
+                year=2021,
+                km=50_000,
+            ),
+        )
 
 
 def test_fair_value_moves_down_as_target_mileage_increases(tmp_path: Path):
@@ -156,6 +196,14 @@ def test_reference_analysis_uses_only_local_imported_data(tmp_path: Path):
     app.dependency_overrides[get_session] = fake_session
     try:
         with TestClient(app) as client:
+            options_response = client.get(
+                "/api/v1/reference-options",
+                params={
+                    "brand": "bmw",
+                    "series": "3 serisi",
+                    "package": "320i sport line",
+                },
+            )
             response = client.post(
                 "/api/v1/reference-analysis",
                 headers={"X-Visitor-ID": "visitor_12345678"},
@@ -172,6 +220,18 @@ def test_reference_analysis_uses_only_local_imported_data(tmp_path: Path):
                     }
                 },
             )
+            typo_response = client.post(
+                "/api/v1/reference-analysis",
+                json={
+                    "target": {
+                        "brand": "BWM",
+                        "model": "3 Serisi",
+                        "year": 2021,
+                        "km": 50_000,
+                        "price": 1_400_000,
+                    }
+                },
+            )
     finally:
         app.dependency_overrides.pop(get_session, None)
         settings.path = original_path
@@ -179,6 +239,11 @@ def test_reference_analysis_uses_only_local_imported_data(tmp_path: Path):
         settings.max_peers = original_max
 
     assert response.status_code == 200
+    assert options_response.status_code == 200
+    assert options_response.json()["selected_package"] == "320i Sport Line"
+    assert options_response.json()["years"] == [2022, 2021, 2020]
+    assert typo_response.status_code == 404
+    assert "Yakın seçenekler: BMW" in typo_response.json()["detail"]
     payload = response.json()
     assert payload["analysis_id"] == 77
     assert payload["valuation"]["method"] == "offline_reference_median"

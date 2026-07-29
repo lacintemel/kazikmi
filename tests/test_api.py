@@ -1,9 +1,35 @@
 """Contract tests for public API routes that do not require infrastructure."""
 
+from pathlib import Path
+
+import pandas as pd
 from fastapi.testclient import TestClient
 
 from kazikmi.api.app import app
+from kazikmi.config import get_settings
 from kazikmi.db import get_session
+from kazikmi.ml.reference_market import load_reference_market
+
+
+def _write_catalog(path: Path) -> None:
+    rows = [
+        {
+            "reference_id": index,
+            "brand": "BMW",
+            "series": "3 Serisi",
+            "package": "320i Sport Line",
+            "year": 2021,
+            "km": 40_000 + index * 5_000,
+            "transmission": "Otomatik",
+            "fuel_type": "Benzin",
+            "damage_level": 0,
+            "price": 1_500_000 + index * 50_000,
+            "source_confidence": "Yüksek",
+            "reference_period": "2026-06",
+        }
+        for index in range(1, 4)
+    ]
+    pd.DataFrame(rows).to_csv(path, index=False, compression="gzip")
 
 
 def test_demo_returns_complete_analysis_contract():
@@ -34,7 +60,7 @@ def test_automatic_marketplace_analysis_is_disabled():
     assert "Otomatik pazar yeri erişimi" in response.json()["detail"]
 
 
-def test_manual_analysis_returns_comparable_median_without_external_access():
+def test_manual_analysis_returns_comparable_median_without_external_access(tmp_path: Path):
     class FakeSession:
         def add(self, event):
             event.id = 42
@@ -45,6 +71,12 @@ def test_manual_analysis_returns_comparable_median_without_external_access():
     async def fake_session():
         yield FakeSession()
 
+    catalog_path = tmp_path / "reference.csv.gz"
+    _write_catalog(catalog_path)
+    load_reference_market.cache_clear()
+    settings = get_settings().reference_data
+    original_path = settings.path
+    settings.path = catalog_path
     app.dependency_overrides[get_session] = fake_session
     try:
         with TestClient(app) as client:
@@ -66,8 +98,26 @@ def test_manual_analysis_returns_comparable_median_without_external_access():
                     ],
                 },
             )
+            typo_response = client.post(
+                "/api/v1/manual-analysis",
+                json={
+                    "target": {
+                        "brand": "BWM",
+                        "model": "3 Serisi",
+                        "year": 2021,
+                        "km": 45_000,
+                        "price": 1_500_000,
+                    },
+                    "comparables": [
+                        {"price": 1_550_000, "year": 2021},
+                        {"price": 1_600_000, "year": 2021},
+                        {"price": 1_650_000, "year": 2021},
+                    ],
+                },
+            )
     finally:
         app.dependency_overrides.pop(get_session, None)
+        settings.path = original_path
 
     assert response.status_code == 200
     payload = response.json()
@@ -76,12 +126,15 @@ def test_manual_analysis_returns_comparable_median_without_external_access():
     assert payload["valuation"]["method"] == "manual_comparable_median"
     assert payload["market_context"]["peer_count"] == 3
     assert payload["listing"]["url"].startswith("manual://")
+    assert typo_response.status_code == 404
+    assert "Yakın seçenekler: BMW" in typo_response.json()["detail"]
 
 
 def test_openapi_contains_product_and_admin_routes():
     paths = app.openapi()["paths"]
     assert "/api/v1/manual-analysis" in paths
     assert "/api/v1/reference-analysis" in paths
+    assert "/api/v1/reference-options" in paths
     assert "/api/v1/capabilities" in paths
     assert "/api/v1/alerts" in paths
     assert "/api/v1/feedback" in paths
