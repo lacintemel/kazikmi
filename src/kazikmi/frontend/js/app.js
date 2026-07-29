@@ -599,7 +599,7 @@ function renderAlternatives(alternatives) {
     container.innerHTML = alternatives.map(item => {
         const url = safeReferenceUrl(item.url);
         const adjustedPrice = item.km_adjusted_price && item.km_adjusted_price !== item.price
-            ? `<div class="alt-reason">Hedef km'ye uyarlanmış: ${formatPrice(item.km_adjusted_price)}</div>`
+            ? `<div class="alt-reason">Hedef km/hasara uyarlanmış: ${formatPrice(item.km_adjusted_price)}</div>`
             : '';
         const content = `
             <div class="alt-info">

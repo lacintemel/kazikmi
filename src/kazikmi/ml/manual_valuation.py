@@ -45,6 +45,7 @@ class ManualValuation:
     suspicious_price_threshold: int
     risk_level: RiskLevel
     risk_flags: tuple[str, ...]
+    adjusted_prices: tuple[int, ...]
     accepted_indexes: tuple[int, ...]
     rejected_indexes: tuple[int, ...]
     explanation_tr: tuple[str, ...]
@@ -229,6 +230,7 @@ def valuate_manual_comparables(
         suspicious_price_threshold=suspicious_price_threshold,
         risk_level=risk_level,
         risk_flags=tuple(risk_flags),
+        adjusted_prices=tuple(all_prices),
         accepted_indexes=tuple(accepted_indexes),
         rejected_indexes=rejected_indexes,
         explanation_tr=tuple(explanation),

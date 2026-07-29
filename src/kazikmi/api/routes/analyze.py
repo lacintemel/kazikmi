@@ -210,7 +210,12 @@ def _build_manual_response(
             display_comparables[index] if display_comparables is not None else comparable
         )
         score, breakdown = _comparable_similarity(target, display_comparable)
-        median_delta = (comparable.price - decision.predicted_price) / decision.predicted_price * 100
+        adjusted_comparable_price = decision.adjusted_prices[index]
+        median_delta = (
+            (adjusted_comparable_price - decision.predicted_price)
+            / decision.predicted_price
+            * 100
+        )
         direction = "üstünde" if median_delta >= 0 else "altında"
         alternatives.append(
             AlternativeDetail(
@@ -219,7 +224,9 @@ def _build_manual_response(
                 title=display_comparable.title or f"Manuel emsal {index + 1}",
                 price=display_comparable.price,
                 km_adjusted_price=(
-                    comparable.price if comparable.price != display_comparable.price else None
+                    adjusted_comparable_price
+                    if adjusted_comparable_price != display_comparable.price
+                    else None
                 ),
                 year=display_comparable.year,
                 km=display_comparable.km,
