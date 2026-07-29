@@ -166,10 +166,15 @@ class ValuationResult(BaseModel):
     predicted_price: int
     actual_price: int
     deviation_pct: float = Field(description="+15.3 means 15.3% overpriced")
-    verdict: Literal["underpriced", "fair", "overpriced"]
+    verdict: Literal["suspicious_low", "underpriced", "fair", "overpriced"]
     confidence: float = Field(ge=0.0, le=1.0)
     lower_bound: int
     upper_bound: int
+    undamaged_predicted_price: int | None = None
+    damage_adjustment_pct: float = 0.0
+    suspicious_price_threshold: int | None = None
+    risk_level: Literal["normal", "caution", "high"] = "normal"
+    risk_flags: list[str] = Field(default_factory=list)
     explanation: list[str] = Field(default_factory=list, description="Human-readable reasons (EN)")
     explanation_tr: list[str] = Field(default_factory=list, description="Human-readable reasons (TR)")
     shap_factors: list[dict] = Field(default_factory=list, description="Top SHAP feature contributions")
@@ -248,7 +253,12 @@ class FeedbackRequest(BaseModel):
     analysis_id: int | None = None
     listing_url: str
     useful: bool
-    expected_verdict: Literal["underpriced", "fair", "overpriced"] | None = None
+    expected_verdict: Literal[
+        "suspicious_low",
+        "underpriced",
+        "fair",
+        "overpriced",
+    ] | None = None
     rating: int | None = Field(default=None, ge=1, le=5)
     comment: str | None = Field(default=None, max_length=1000)
 

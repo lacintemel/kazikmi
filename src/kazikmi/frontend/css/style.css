@@ -595,6 +595,29 @@ body {
   border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
+.verdict-badge.suspicious-low {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.18);
+}
+
+.price-risk-alert {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: var(--radius-sm);
+  background: rgba(239, 68, 68, 0.08);
+  color: #fecaca;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.price-risk-alert strong { display: block; margin-bottom: 7px; color: #fff; }
+.price-risk-alert ul { margin: 0; padding-left: 18px; }
+.price-risk-alert li + li { margin-top: 5px; }
+
 .gauge-bar {
   height: 8px;
   background: rgba(255,255,255,0.05);
@@ -663,6 +686,14 @@ body {
 .damage-meter .bar.active.level-2 { background: var(--yellow); }
 .damage-meter .bar.active.level-3 { background: #f97316; }
 .damage-meter .bar.active.level-4 { background: var(--red); }
+
+.damage-price-impact {
+  margin-top: 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
 
 /* ── Alternatives List ─────────────────────────────────── */
 .alt-item {

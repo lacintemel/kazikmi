@@ -256,6 +256,11 @@ def _build_manual_response(
         confidence=confidence,
         lower_bound=decision.lower_bound,
         upper_bound=decision.upper_bound,
+        undamaged_predicted_price=decision.undamaged_predicted_price,
+        damage_adjustment_pct=decision.damage_adjustment_pct,
+        suspicious_price_threshold=decision.suspicious_price_threshold,
+        risk_level=decision.risk_level,
+        risk_flags=list(decision.risk_flags),
         explanation_tr=explanation_tr,
         method=method,
     )
