@@ -93,6 +93,11 @@ class Scraper:
             ScrapingError: After all retries exhausted.
             BlockedError: If the response indicates a CAPTCHA/ban.
         """
+        if not get_settings().scrape.automated_access_enabled:
+            raise ScrapingError(
+                "Otomatik pazar yeri erişimi yapılandırma tarafından kapatıldı"
+            )
+
         try:
             url = validate_marketplace_url(url)
         except UnsafeUrlError as exc:

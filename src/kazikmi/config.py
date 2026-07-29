@@ -45,6 +45,7 @@ class ScrapeSettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="SCRAPE_")
 
+    automated_access_enabled: bool = False
     rate_limit: float = Field(default=1.0, ge=0.1, le=10.0, description="Requests per second")
     max_concurrent: int = Field(default=5, ge=1, le=50)
     page_delay_min: float = Field(default=2.0, ge=0.5)
@@ -124,6 +125,11 @@ class NotificationSettings(BaseSettings):
     password: str | None = None
     from_email: str | None = None
     use_tls: bool = True
+
+    @property
+    def enabled(self) -> bool:
+        """Whether price-alert delivery is ready for product use."""
+        return bool(self.host and self.from_email)
 
 
 class Settings(BaseSettings):

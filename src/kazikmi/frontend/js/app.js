@@ -1,13 +1,14 @@
-/**
- * KazikMi — Frontend Application Logic
- *
- * Handles URL analysis, API communication, and dynamic UI rendering.
- */
+/** KazikMi — manual comparable MVP frontend. */
 
 const API_BASE = '';
 const SAVED_KEY = 'kazikmi.savedAnalyses.v1';
 const VISITOR_KEY = 'kazikmi.visitorId';
 let currentAnalysis = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+    for (let index = 0; index < 5; index += 1) addComparableRow();
+    renderSavedAnalyses();
+});
 
 function getVisitorId() {
     let visitorId = localStorage.getItem(VISITOR_KEY);
@@ -19,330 +20,338 @@ function getVisitorId() {
     return visitorId;
 }
 
-// ── Demo Mode ─────────────────────────────────────────────
-async function loadDemo() {
-    const btn = document.getElementById('analyzeBtn');
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span>Demo yükleniyor…';
-    hideError();
-
-    try {
-        const res = await fetch(`${API_BASE}/api/v1/demo`);
-        if (!res.ok) throw new Error('Demo yüklenemedi');
-        const data = await res.json();
-        document.getElementById('urlInput').value = 'https://www.market.example/ilan/demo-bmw-320i';
-        renderResults(data);
-    } catch (err) {
-        showError(err.message);
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = 'Analiz Et';
-    }
-}
-
-// ── Initialization ────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', () => {
-    loadStats();
-    setupKeyboardShortcut();
-    renderSavedAnalyses();
-    loadAlerts();
-});
-
-function setupKeyboardShortcut() {
-    const input = document.getElementById('urlInput');
-    input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') analyzeUrl();
+function addComparableRow(data = {}) {
+    const tbody = document.getElementById('comparableRows');
+    const row = document.createElement('tr');
+    row.innerHTML = `
+        <td><input class="comp-title" maxlength="250" placeholder="Emsal araç"></td>
+        <td><input class="comp-price" type="number" min="1" max="100000000" placeholder="1550000"></td>
+        <td><input class="comp-year" type="number" min="1950" max="2100" placeholder="2021"></td>
+        <td><input class="comp-km" type="number" min="0" max="2000000" placeholder="52000"></td>
+        <td><input class="comp-city" maxlength="100" placeholder="İstanbul"></td>
+        <td>
+            <select class="comp-damage">
+                <option value="0">Hasarsız</option>
+                <option value="1">Çok hafif</option>
+                <option value="2">Hafif</option>
+                <option value="3">Orta</option>
+                <option value="4">Ağır</option>
+            </select>
+        </td>
+        <td><input class="comp-url" type="url" maxlength="2048" placeholder="Opsiyonel"></td>
+        <td><button class="row-remove" type="button" aria-label="Emsali sil">×</button></td>
+    `;
+    row.querySelector('.comp-title').value = data.title || '';
+    row.querySelector('.comp-price').value = data.price || '';
+    row.querySelector('.comp-year').value = data.year || '';
+    row.querySelector('.comp-km').value = data.km ?? '';
+    row.querySelector('.comp-city').value = data.city || '';
+    row.querySelector('.comp-damage').value = String(data.damage_level ?? 0);
+    row.querySelector('.comp-url').value = data.reference_url || data.url || '';
+    row.querySelector('.row-remove').addEventListener('click', () => {
+        row.remove();
+        updateComparableCount();
     });
+    row.querySelectorAll('input, select').forEach(element => {
+        element.addEventListener('input', updateComparableCount);
+    });
+    tbody.appendChild(row);
+    updateComparableCount();
 }
 
-// ── Load Header Stats ─────────────────────────────────────
-async function loadStats() {
-    try {
-        const res = await fetch(`${API_BASE}/api/v1/stats`);
-        if (!res.ok) return;
-        const data = await res.json();
-        document.getElementById('statActive').textContent = formatNumber(data.active_listings);
-        document.getElementById('statQuality').textContent =
-            data.average_quality_score > 0 ? data.average_quality_score.toFixed(2) : '—';
-    } catch {
-        // Stats are non-critical, silently fail
-    }
+function updateComparableCount() {
+    const validRows = [...document.querySelectorAll('#comparableRows tr')]
+        .filter(row => row.querySelector('.comp-price').value && row.querySelector('.comp-year').value);
+    document.getElementById('comparableCount').textContent = `${validRows.length} emsal hazır`;
 }
 
-// ── Main Analysis Flow ────────────────────────────────────
-async function analyzeUrl() {
-    const input = document.getElementById('urlInput');
-    const btn = document.getElementById('analyzeBtn');
-    const url = input.value.trim();
-
-    // Validate URL
-    if (!url) {
-        showError('Lütfen bir ilan linki girin.');
-        return;
+function readComparableRows() {
+    const comparables = [];
+    for (const [index, row] of [...document.querySelectorAll('#comparableRows tr')].entries()) {
+        const title = row.querySelector('.comp-title').value.trim();
+        const price = row.querySelector('.comp-price').value;
+        const year = row.querySelector('.comp-year').value;
+        const km = row.querySelector('.comp-km').value;
+        const city = row.querySelector('.comp-city').value.trim();
+        const referenceUrl = row.querySelector('.comp-url').value.trim();
+        const hasAnyValue = title || price || year || km || city || referenceUrl;
+        if (!hasAnyValue) continue;
+        if (!price || !year) {
+            throw new Error(`${index + 1}. emsal satırında fiyat ve yıl zorunludur.`);
+        }
+        comparables.push({
+            title: title || null,
+            price: Number(price),
+            year: Number(year),
+            km: km ? Number(km) : null,
+            city: city || null,
+            damage_level: Number(row.querySelector('.comp-damage').value),
+            reference_url: referenceUrl || null,
+        });
     }
+    return comparables;
+}
 
-    if (!url.includes('market.example')) {
-        showError('Sadece market.example linkleri desteklenmektedir.');
-        return;
-    }
+function readTargetVehicle() {
+    const optionalValue = id => document.getElementById(id).value.trim() || null;
+    return {
+        brand: document.getElementById('targetBrand').value.trim(),
+        model: document.getElementById('targetModel').value.trim(),
+        package: optionalValue('targetPackage'),
+        year: Number(document.getElementById('targetYear').value),
+        km: Number(document.getElementById('targetKm').value),
+        price: Number(document.getElementById('targetPrice').value),
+        city: optionalValue('targetCity'),
+        fuel_type: document.getElementById('targetFuel').value || null,
+        transmission: document.getElementById('targetTransmission').value || null,
+        damage_level: Number(document.getElementById('targetDamage').value),
+        reference_url: optionalValue('targetReferenceUrl'),
+    };
+}
 
-    // UI: Loading state
+async function analyzeManual(event) {
+    event.preventDefault();
+    const button = document.getElementById('analyzeBtn');
     hideError();
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span>Analiz Ediliyor…';
 
     try {
-        const res = await fetch(`${API_BASE}/api/v1/analyze`, {
+        const target = readTargetVehicle();
+        const comparables = readComparableRows();
+        if (!target.brand || !target.model || !target.year || !target.price) {
+            throw new Error('Hedef aracın zorunlu alanlarını doldurun.');
+        }
+        if (comparables.length < 3) {
+            throw new Error('Analiz için en az üç eksiksiz emsal ekleyin.');
+        }
+
+        button.disabled = true;
+        button.innerHTML = '<span class="spinner"></span>Hesaplanıyor…';
+        const response = await fetch(`${API_BASE}/api/v1/manual-analysis`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'X-Visitor-ID': getVisitorId(),
             },
-            body: JSON.stringify({ url })
+            body: JSON.stringify({ target, comparables }),
         });
-
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.detail || `Sunucu hatası (${res.status})`);
-        }
-
-        const data = await res.json();
-        renderResults(data);
-
-    } catch (err) {
-        showError(err.message || 'Analiz sırasında bir hata oluştu.');
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(apiErrorMessage(body, response.status));
+        renderResults(body);
+    } catch (error) {
+        showError(error.message || 'Analiz sırasında bir hata oluştu.');
     } finally {
-        btn.disabled = false;
-        btn.innerHTML = 'Analiz Et';
+        button.disabled = false;
+        button.textContent = 'Emsalleri Analiz Et';
     }
 }
 
-// ── Render Results ────────────────────────────────────────
+function apiErrorMessage(body, status) {
+    if (typeof body.detail === 'string') return body.detail;
+    if (Array.isArray(body.detail)) {
+        return body.detail.map(item => item.msg).join(' · ');
+    }
+    return `Sunucu hatası (${status})`;
+}
+
+function fillDemoData() {
+    const target = {
+        targetBrand: 'BMW', targetModel: '3 Serisi', targetPackage: '320i Sport Line',
+        targetYear: 2021, targetKm: 45000, targetPrice: 1500000, targetCity: 'İstanbul',
+    };
+    Object.entries(target).forEach(([id, value]) => {
+        document.getElementById(id).value = value;
+    });
+    document.getElementById('targetFuel').value = 'Benzin';
+    document.getElementById('targetTransmission').value = 'Otomatik';
+    const samples = [
+        { title: 'BMW 320i Emsal 1', price: 1550000, year: 2021, km: 52000, city: 'İstanbul' },
+        { title: 'BMW 320i Emsal 2', price: 1620000, year: 2022, km: 38000, city: 'Ankara' },
+        { title: 'BMW 320i Emsal 3', price: 1580000, year: 2021, km: 47000, city: 'İzmir' },
+        { title: 'BMW 320i Emsal 4', price: 1675000, year: 2022, km: 30000, city: 'İstanbul' },
+        { title: 'BMW 320i Emsal 5', price: 1590000, year: 2020, km: 61000, city: 'Bursa' },
+    ];
+    document.getElementById('comparableRows').innerHTML = '';
+    samples.forEach(addComparableRow);
+    hideError();
+}
+
+function parseCsvLine(line, delimiter) {
+    const fields = [];
+    let value = '';
+    let quoted = false;
+    for (let index = 0; index < line.length; index += 1) {
+        const char = line[index];
+        if (char === '"') {
+            if (quoted && line[index + 1] === '"') {
+                value += '"';
+                index += 1;
+            } else {
+                quoted = !quoted;
+            }
+        } else if (char === delimiter && !quoted) {
+            fields.push(value.trim());
+            value = '';
+        } else {
+            value += char;
+        }
+    }
+    fields.push(value.trim());
+    return fields;
+}
+
+function normalizeCsvHeader(value) {
+    return value.toLocaleLowerCase('tr-TR').replace(/[\s_-]+/g, '');
+}
+
+async function importComparableCsv(input) {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+        const text = (await file.text()).replace(/^\uFEFF/, '');
+        const lines = text.split(/\r?\n/).filter(line => line.trim());
+        if (lines.length < 2) throw new Error('CSV dosyasında başlık ve en az bir veri satırı olmalıdır.');
+        const delimiter = (lines[0].match(/;/g) || []).length > (lines[0].match(/,/g) || []).length ? ';' : ',';
+        const headers = parseCsvLine(lines[0], delimiter).map(normalizeCsvHeader);
+        const aliases = {
+            title: ['title', 'başlık', 'baslik'], price: ['price', 'fiyat'], year: ['year', 'yıl', 'yil'],
+            km: ['km', 'kilometre'], city: ['city', 'şehir', 'sehir'],
+            damage_level: ['damagelevel', 'hasar', 'hasarseviyesi'],
+            reference_url: ['referenceurl', 'url', 'link', 'referanslinki'],
+        };
+        const columnIndex = key => headers.findIndex(header => aliases[key].includes(header));
+        if (columnIndex('price') < 0 || columnIndex('year') < 0) {
+            throw new Error('CSV içinde fiyat/price ve yıl/year sütunları bulunmalıdır.');
+        }
+        const rows = lines.slice(1).map(line => {
+            const cells = parseCsvLine(line, delimiter);
+            const cell = key => cells[columnIndex(key)] || '';
+            return {
+                title: cell('title'), price: Number(cell('price').replace(/[^0-9]/g, '')),
+                year: Number(cell('year').replace(/[^0-9]/g, '')),
+                km: cell('km') ? Number(cell('km').replace(/[^0-9]/g, '')) : null,
+                city: cell('city'), damage_level: Number(cell('damage_level') || 0),
+                reference_url: cell('reference_url'),
+            };
+        }).filter(row => row.price && row.year);
+        if (!rows.length) throw new Error('CSV içinde kullanılabilir emsal bulunamadı.');
+        document.getElementById('comparableRows').innerHTML = '';
+        rows.slice(0, 50).forEach(addComparableRow);
+        hideError();
+    } catch (error) {
+        showError(error.message);
+    } finally {
+        input.value = '';
+    }
+}
+
+function downloadCsvTemplate() {
+    const csv = 'title,price,year,km,city,damage_level,reference_url\nBMW 320i Emsal,1550000,2021,52000,İstanbul,0,\n';
+    const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = 'kazikmi-emsal-sablonu.csv';
+    link.click();
+    URL.revokeObjectURL(blobUrl);
+}
+
 function renderResults(data) {
     currentAnalysis = data;
-    const section = document.getElementById('resultsSection');
-    section.classList.add('visible');
-
-    // Smooth scroll to results
-    setTimeout(() => {
-        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 100);
-
     const listing = data.listing || {};
     renderListingDetails(listing);
     renderVerdict(listing, data.valuation || {});
-    renderNLPSignals(listing.nlp_signals || {});
+    renderMarketSummary(data.market_context || {}, data.valuation || {});
     renderDamage(listing.damage_level ?? 0);
-
-    // Combine both alternative lists
-    const allAlts = [
-        ...(data.same_vehicle_alternatives || []),
-        ...(data.cross_vehicle_alternatives || []),
-    ];
-    renderAlternatives(allAlts);
-    if (listing.price) {
-        document.getElementById('alertTarget').value = Math.round(listing.price * 0.95);
-    }
+    renderAlternatives(data.same_vehicle_alternatives || []);
+    document.getElementById('actionStatus').textContent = '';
+    const section = document.getElementById('resultsSection');
+    section.classList.add('visible');
+    setTimeout(() => section.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
 }
 
-// ── Listing Details ───────────────────────────────────────
 function renderListingDetails(listing) {
-    const title = listing.raw_title || listing.title || '—';
-    document.getElementById('listingTitle').textContent = title;
+    document.getElementById('listingTitle').textContent = listing.raw_title || '—';
     document.getElementById('listingSubtitle').textContent =
-        `${listing.brand || ''} ${listing.model || ''}`.trim() || 'İlan Detayları';
-
+        `${listing.brand || ''} ${listing.model || ''}`.trim() || 'Araç Detayları';
     const fields = [
-        ['Fiyat', listing.price ? formatPrice(listing.price) : '—'],
-        ['Yıl', listing.year || '—'],
-        ['Kilometre', listing.km ? formatNumber(listing.km) + ' km' : '—'],
-        ['Yakıt', listing.fuel_type || '—'],
-        ['Vites', listing.transmission || '—'],
-        ['Kasa', listing.body_type || '—'],
-        ['Renk', listing.color || '—'],
-        ['Şehir', listing.city || '—'],
-        ['Satıcı', listing.seller_type || '—'],
+        ['İstenen fiyat', formatPrice(listing.price)], ['Yıl', listing.year || '—'],
+        ['Kilometre', listing.km !== null ? `${formatNumber(listing.km)} km` : '—'],
+        ['Yakıt', listing.fuel_type || '—'], ['Vites', listing.transmission || '—'],
+        ['Şehir', listing.city || '—'], ['Giriş tipi', 'Manuel'],
     ];
-
-    const container = document.getElementById('listingDetails');
-    container.innerHTML = fields.map(([label, value]) => `
-        <div class="detail-row">
-            <span class="detail-label">${escapeHtml(label)}</span>
-            <span class="detail-value">${escapeHtml(value)}</span>
-        </div>
+    document.getElementById('listingDetails').innerHTML = fields.map(([label, value]) => `
+        <div class="detail-row"><span class="detail-label">${escapeHtml(label)}</span><span class="detail-value">${escapeHtml(value)}</span></div>
     `).join('');
 }
 
-// ── Verdict ───────────────────────────────────────────────
 function renderVerdict(listing, valuation) {
-    const price = listing.price;
-    const predicted = valuation.predicted_price;
-    const verdict = valuation.verdict || 'analyzing';
-    const deviation = valuation.deviation_pct || 0;
-    const confidence = valuation.confidence || 0;
-
-    document.getElementById('verdictPrice').textContent =
-        price ? formatPrice(price) : '—';
-
-    const badgeEl = document.getElementById('verdictBadge');
-    const gaugeEl = document.getElementById('verdictGauge');
-    const confEl = document.getElementById('verdictConfidence');
-
-    if (predicted && confidence > 0) {
-        const verdictMap = {
-            underpriced: { label: '✅ İYİ FİYAT', cls: 'underpriced', color: 'var(--green)', pct: 85 },
-            fair: { label: '⚖️ ADİL FİYAT', cls: 'fair', color: 'var(--yellow)', pct: 55 },
-            overpriced: { label: '❌ PAHALI', cls: 'overpriced', color: 'var(--red)', pct: 25 },
-        };
-
-        const v = verdictMap[verdict] || verdictMap.fair;
-        badgeEl.innerHTML = `<span class="verdict-badge ${v.cls}">${v.label}</span>`;
-        gaugeEl.style.width = `${v.pct}%`;
-        gaugeEl.style.background = `linear-gradient(90deg, ${v.color}, ${v.color}88)`;
-        confEl.innerHTML = `
-            Tahmini piyasa değeri: <strong>${formatPrice(predicted)}</strong>
-            &nbsp;|&nbsp; Sapma: <strong>${deviation > 0 ? '+' : ''}${deviation.toFixed(1)}%</strong>
-            &nbsp;|&nbsp; Güven: <strong>${(confidence * 100).toFixed(0)}%</strong>
-        `;
-
-        // Show explanations if available
-        if (valuation.explanation_tr && valuation.explanation_tr.length > 0) {
-            confEl.innerHTML += '<div style="margin-top: 8px; font-size: 12px; color: var(--text-muted)">'
-                + valuation.explanation_tr.map(escapeHtml).join(' · ')
-                + '</div>';
-        }
-    } else {
-        badgeEl.innerHTML = `<span class="verdict-badge fair">🔄 VERİ İŞLENDİ</span>`;
-        gaugeEl.style.width = '50%';
-        gaugeEl.style.background = 'var(--accent)';
-        confEl.innerHTML = `
-            <span style="color: var(--text-muted)">
-                İlan başarıyla analiz edildi. ML modeli eğitildikten sonra fiyat tahmini yapılacak.
-            </span>
-        `;
-    }
-}
-
-// ── NLP Signals ───────────────────────────────────────────
-function renderNLPSignals(signals) {
-    const grid = document.getElementById('signalsGrid');
-
-    const signalLabels = {
-        boyasız: '🎨 Boyasız',
-        tramersiz: '📄 Tramersiz',
-        garaj_arabası: '🏠 Garaj Arabası',
-        ilk_sahibi: '👤 İlk Sahibi',
-        servis_bakımlı: '🔧 Servis Bakımlı',
-        full_donanım: '⭐ Full Donanım',
-        kazasız: '✅ Kazasız',
-        değişensiz: '🔩 Değişensiz',
-        az_kullanılmış: '📉 Az Kullanılmış',
-        orjinal: '💎 Orijinal',
-        bakımlı: '🛠️ Bakımlı',
-        ağır_hasar: '💥 Ağır Hasar',
-        motor_arızası: '⚙️ Motor Arızası',
-        hasarlı: '⚠️ Hasarlı',
-        boya_var: '🖌️ Boya Var',
-        değişen_var: '🔄 Değişen Var',
-        lpg_var: '⛽ LPG Var',
-        çürük_var: '🚨 Çürük Var',
-        acil_satılık: '🏃 Acil Satılık',
-        takas_olur: '🔁 Takas Olur',
-        nakit_satılık: '💰 Nakit Satılık',
-        sel_baskını: '🌊 Sel Baskını',
-        opsiyon_yok: '🚫 Opsiyon Yok',
+    const verdictMap = {
+        underpriced: { label: '✅ İYİ FİYAT', cls: 'underpriced', color: 'var(--green)', pct: 85 },
+        fair: { label: '⚖️ ADİL FİYAT', cls: 'fair', color: 'var(--yellow)', pct: 55 },
+        overpriced: { label: '❌ PAHALI', cls: 'overpriced', color: 'var(--red)', pct: 25 },
     };
-
-    const positiveKeys = [
-        'boyasız', 'tramersiz', 'garaj_arabası', 'ilk_sahibi',
-        'servis_bakımlı', 'full_donanım', 'kazasız', 'değişensiz',
-        'az_kullanılmış', 'orjinal', 'bakımlı', 'nakit_satılık'
-    ];
-
-    if (!signals || Object.keys(signals).length === 0) {
-        grid.innerHTML = '<p style="color: var(--text-muted); font-size: 13px;">İlan açıklaması analiz edilemedi.</p>';
-        document.getElementById('trustScore').textContent = '—';
-        return;
-    }
-
-    const tags = Object.entries(signals)
-        .filter(([, v]) => v === true)
-        .map(([key]) => {
-            const isPositive = positiveKeys.includes(key);
-            const label = signalLabels[key] || key;
-            return `<span class="signal-tag ${isPositive ? 'positive' : 'negative'}">${escapeHtml(label)}</span>`;
-        });
-
-    grid.innerHTML = tags.length > 0
-        ? tags.join('')
-        : '<p style="color: var(--text-muted); font-size: 13px;">Belirgin sinyal tespit edilmedi.</p>';
-
-    // Trust score from NLP result
-    const trustVal = signals.trust_score;
-    document.getElementById('trustScore').textContent =
-        trustVal !== undefined ? (trustVal * 100).toFixed(0) + '%' : '—';
+    const verdict = verdictMap[valuation.verdict] || verdictMap.fair;
+    document.getElementById('verdictPrice').textContent = formatPrice(listing.price);
+    document.getElementById('verdictBadge').innerHTML = `<span class="verdict-badge ${verdict.cls}">${verdict.label}</span>`;
+    const gauge = document.getElementById('verdictGauge');
+    gauge.style.width = `${verdict.pct}%`;
+    gauge.style.background = `linear-gradient(90deg, ${verdict.color}, ${verdict.color}88)`;
+    const deviation = Number(valuation.deviation_pct || 0);
+    const explanations = (valuation.explanation_tr || []).map(escapeHtml).join(' · ');
+    document.getElementById('verdictConfidence').innerHTML = `
+        Emsal medyanı: <strong>${formatPrice(valuation.predicted_price)}</strong>
+        &nbsp;|&nbsp; Sapma: <strong>${deviation > 0 ? '+' : ''}${deviation.toFixed(1)}%</strong>
+        <div class="explanation-list">${explanations}</div>
+    `;
 }
 
-// ── Damage Meter ──────────────────────────────────────────
-function renderDamage(level) {
-    const meter = document.getElementById('damageMeter');
-    const label = document.getElementById('damageLabel');
+function renderMarketSummary(context, valuation) {
+    document.getElementById('peerCount').textContent = context.peer_count ?? '—';
+    document.getElementById('marketMedian').textContent = formatPrice(context.model_median_price);
+    const range = context.segment_price_range;
+    document.getElementById('marketRange').textContent =
+        Array.isArray(range) ? `${formatPrice(range[0])} – ${formatPrice(range[1])}` : '—';
+    document.getElementById('trustScore').textContent = `${Math.round((valuation.confidence || 0) * 100)}%`;
+}
 
+function renderDamage(level) {
     const labels = ['Hasarsız', 'Çok Hafif', 'Hafif Hasar', 'Orta Hasar', 'Ağır Hasar'];
     const colors = ['level-0', 'level-1', 'level-2', 'level-3', 'level-4'];
-
-    let bars = '';
-    for (let i = 0; i < 5; i++) {
-        const active = i <= level ? `active ${colors[i]}` : '';
-        bars += `<div class="bar ${active}"></div>`;
-    }
-    meter.innerHTML = bars;
+    document.getElementById('damageMeter').innerHTML = Array.from({ length: 5 }, (_, index) =>
+        `<div class="bar ${index <= level ? `active ${colors[index]}` : ''}"></div>`
+    ).join('');
+    const label = document.getElementById('damageLabel');
     label.textContent = labels[level] || 'Bilinmiyor';
-    label.style.color = level === 0 ? 'var(--green)' :
-                         level <= 2 ? 'var(--yellow)' : 'var(--red)';
+    label.style.color = level === 0 ? 'var(--green)' : level <= 2 ? 'var(--yellow)' : 'var(--red)';
 }
 
-// ── Alternatives ──────────────────────────────────────────
-function renderAlternatives(alts) {
+function renderAlternatives(alternatives) {
     const container = document.getElementById('altList');
-
-    if (!alts || alts.length === 0) {
-        container.innerHTML = `
-            <p style="color: var(--text-muted); font-size: 14px;">
-                Yeterli veri toplandıktan ve ML modeli eğitildikten sonra benzer araç önerileri burada görünecek.
-            </p>
-        `;
+    if (!alternatives.length) {
+        container.innerHTML = '<p class="empty-state">Kullanılabilir emsal yok.</p>';
         return;
     }
-
-    container.innerHTML = alts.map(alt => `
-        <a class="alt-item" href="${safeListingUrl(alt.url)}" target="_blank" rel="noopener noreferrer">
+    container.innerHTML = alternatives.map(item => {
+        const url = safeReferenceUrl(item.url);
+        const content = `
             <div class="alt-info">
-                <div class="alt-title">${escapeHtml(alt.title || '—')}</div>
-                <div class="alt-meta">${escapeHtml(`${alt.year || ''} · ${alt.km ? formatNumber(alt.km) + ' km' : ''} · ${alt.city || ''}`)}</div>
+                <div class="alt-title">${escapeHtml(item.title || 'Manuel emsal')}</div>
+                <div class="alt-meta">${escapeHtml(`${item.year} · ${item.km !== null ? `${formatNumber(item.km)} km` : 'km yok'} · ${item.city || 'şehir yok'}`)}</div>
             </div>
-            <div>
-                <div class="alt-price">${alt.price ? formatPrice(alt.price) : '—'}</div>
-                <div class="alt-reason">${escapeHtml(alt.why || '')}</div>
-            </div>
-        </a>
-    `).join('');
+            <div><div class="alt-price">${formatPrice(item.price)}</div><div class="alt-reason">${escapeHtml(item.why || '')}</div></div>`;
+        return url
+            ? `<a class="alt-item" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${content}</a>`
+            : `<div class="alt-item">${content}</div>`;
+    }).join('');
 }
 
-// ── Saved analyses, compare, feedback and alerts ────────
 function readSavedAnalyses() {
-    try {
-        return JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
-    } catch {
-        return [];
-    }
+    try { return JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); }
+    catch { return []; }
 }
 
 function saveCurrentAnalysis() {
     if (!currentAnalysis?.listing?.url) return;
-    const saved = readSavedAnalyses().filter(
-        item => item.listing?.url !== currentAnalysis.listing.url
-    );
+    const saved = readSavedAnalyses().filter(item => item.listing?.url !== currentAnalysis.listing.url);
     saved.unshift({ ...currentAnalysis, saved_at: new Date().toISOString() });
     localStorage.setItem(SAVED_KEY, JSON.stringify(saved.slice(0, 20)));
     setActionStatus('Analiz bu tarayıcıya kaydedildi.');
@@ -358,43 +367,36 @@ function removeSavedAnalysis(index) {
 
 function renderSavedAnalyses() {
     const container = document.getElementById('savedList');
-    if (!container) return;
     const saved = readSavedAnalyses();
     if (!saved.length) {
         container.innerHTML = '<p class="empty-state">Henüz kayıtlı analiz yok.</p>';
         return;
     }
-    container.innerHTML = saved.map((item, index) => {
-        const listing = item.listing || {};
-        const valuation = item.valuation || {};
-        return `
-            <div class="saved-item">
-                <input class="compare-check" type="checkbox" value="${index}" aria-label="Karşılaştırmaya ekle">
-                <div>
-                    <div class="saved-title">${escapeHtml(listing.raw_title || 'İlan')}</div>
-                    <div class="saved-meta">${formatPrice(listing.price)} · Tahmin ${formatPrice(valuation.predicted_price)} · ${escapeHtml(verdictLabel(valuation.verdict))}</div>
-                </div>
-                <button class="saved-remove" type="button" onclick="removeSavedAnalysis(${index})" aria-label="Kaydı sil">Sil</button>
-            </div>`;
-    }).join('');
+    container.innerHTML = saved.map((item, index) => `
+        <div class="saved-item">
+            <input class="compare-check" type="checkbox" value="${index}" aria-label="Karşılaştırmaya ekle">
+            <div><div class="saved-title">${escapeHtml(item.listing?.raw_title || 'Araç')}</div>
+            <div class="saved-meta">${formatPrice(item.listing?.price)} · Emsal ${formatPrice(item.valuation?.predicted_price)} · ${escapeHtml(verdictLabel(item.valuation?.verdict))}</div></div>
+            <button class="saved-remove" type="button" onclick="removeSavedAnalysis(${index})">Sil</button>
+        </div>
+    `).join('');
 }
 
 function compareSelected() {
-    const indices = [...document.querySelectorAll('.compare-check:checked')]
-        .map(input => Number(input.value));
+    const indices = [...document.querySelectorAll('.compare-check:checked')].map(input => Number(input.value));
     const target = document.getElementById('comparisonTable');
     if (indices.length < 2 || indices.length > 3) {
-        target.innerHTML = '<p class="empty-state">Karşılaştırmak için iki veya üç ilan seç.</p>';
+        target.innerHTML = '<p class="empty-state">Karşılaştırmak için iki veya üç analiz seçin.</p>';
         return;
     }
     const selected = indices.map(index => readSavedAnalyses()[index]);
     const rows = [
-        ['İlan', item => item.listing?.raw_title || '—'],
+        ['Araç', item => item.listing?.raw_title || '—'],
         ['İstenen fiyat', item => formatPrice(item.listing?.price)],
-        ['Tahmini değer', item => formatPrice(item.valuation?.predicted_price)],
+        ['Emsal medyanı', item => formatPrice(item.valuation?.predicted_price)],
         ['Sonuç', item => verdictLabel(item.valuation?.verdict)],
         ['Yıl', item => item.listing?.year || '—'],
-        ['Kilometre', item => item.listing?.km ? `${formatNumber(item.listing.km)} km` : '—'],
+        ['Kilometre', item => item.listing?.km !== null ? `${formatNumber(item.listing.km)} km` : '—'],
         ['Güven', item => `${Math.round((item.valuation?.confidence || 0) * 100)}%`],
     ];
     target.innerHTML = `<table class="comparison-table"><tbody>${rows.map(([label, getter]) =>
@@ -405,76 +407,18 @@ function compareSelected() {
 async function sendFeedback(useful) {
     if (!currentAnalysis?.listing?.url) return;
     try {
-        const res = await fetch(`${API_BASE}/api/v1/feedback`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+        const response = await fetch(`${API_BASE}/api/v1/feedback`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                visitor_id: getVisitorId(),
-                analysis_id: currentAnalysis.analysis_id,
-                listing_url: currentAnalysis.listing.url,
-                useful,
+                visitor_id: getVisitorId(), analysis_id: currentAnalysis.analysis_id,
+                listing_url: currentAnalysis.listing.url, useful,
             }),
         });
-        if (!res.ok) throw new Error('Geri bildirim kaydedilemedi');
-        setActionStatus('Teşekkürler, geri bildirimin kaydedildi.');
-    } catch (err) {
-        setActionStatus(err.message, true);
+        if (!response.ok) throw new Error('Geri bildirim kaydedilemedi.');
+        setActionStatus('Teşekkürler, geri bildiriminiz kaydedildi.');
+    } catch (error) {
+        setActionStatus(error.message, true);
     }
-}
-
-async function createPriceAlert(event) {
-    event.preventDefault();
-    if (!currentAnalysis?.listing?.url) return;
-    const email = document.getElementById('alertEmail').value.trim();
-    const targetPrice = Number(document.getElementById('alertTarget').value);
-    try {
-        const res = await fetch(`${API_BASE}/api/v1/alerts`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                visitor_id: getVisitorId(),
-                listing_url: currentAnalysis.listing.url,
-                external_id: currentAnalysis.listing.external_id,
-                email,
-                target_price: targetPrice,
-            }),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.detail || 'Fiyat alarmı kurulamadı');
-        setActionStatus('Fiyat alarmı kuruldu.');
-        loadAlerts();
-    } catch (err) {
-        setActionStatus(err.message, true);
-    }
-}
-
-async function loadAlerts() {
-    const container = document.getElementById('alertsList');
-    if (!container) return;
-    try {
-        const res = await fetch(`${API_BASE}/api/v1/alerts?visitor_id=${encodeURIComponent(getVisitorId())}`);
-        if (!res.ok) return;
-        const alerts = await res.json();
-        const active = alerts.filter(item => item.is_active);
-        container.innerHTML = active.length ? active.map(alert => `
-            <div class="saved-item">
-                <span>🔔</span>
-                <div>
-                    <div class="saved-title">${formatPrice(alert.target_price)}</div>
-                    <div class="saved-meta">${escapeHtml(alert.email)}</div>
-                </div>
-                <button class="saved-remove" type="button" onclick="cancelAlert(${alert.id})">İptal</button>
-            </div>`).join('') : '<p class="empty-state">Aktif alarm yok.</p>';
-    } catch {
-        container.innerHTML = '<p class="empty-state">Alarmlar şu an yüklenemiyor.</p>';
-    }
-}
-
-async function cancelAlert(alertId) {
-    await fetch(`${API_BASE}/api/v1/alerts/${alertId}?visitor_id=${encodeURIComponent(getVisitorId())}`, {
-        method: 'DELETE',
-    });
-    loadAlerts();
 }
 
 function setActionStatus(message, isError = false) {
@@ -487,45 +431,40 @@ function verdictLabel(verdict) {
     return ({ underpriced: 'İyi fiyat', fair: 'Adil fiyat', overpriced: 'Pahalı' })[verdict] || 'Veri yetersiz';
 }
 
-// ── Error Handling ────────────────────────────────────────
-function showError(msg) {
-    const card = document.getElementById('errorCard');
-    document.getElementById('errorText').textContent = msg;
-    card.classList.add('visible');
+function showError(message) {
+    document.getElementById('errorText').textContent = message;
+    document.getElementById('errorCard').classList.add('visible');
 }
 
 function hideError() {
     document.getElementById('errorCard').classList.remove('visible');
 }
 
-// ── Formatting Helpers ────────────────────────────────────
-function formatPrice(val) {
-    if (!val) return '—';
+function formatPrice(value) {
+    if (!Number.isFinite(Number(value)) || Number(value) <= 0) return '—';
     return new Intl.NumberFormat('tr-TR', {
-        style: 'currency',
-        currency: 'TRY',
-        maximumFractionDigits: 0,
-    }).format(val);
+        style: 'currency', currency: 'TRY', maximumFractionDigits: 0,
+    }).format(Number(value));
 }
 
-function formatNumber(val) {
-    if (val === null || val === undefined) return '—';
-    return new Intl.NumberFormat('tr-TR').format(val);
+function formatNumber(value) {
+    if (value === null || value === undefined || value === '') return '—';
+    return new Intl.NumberFormat('tr-TR').format(Number(value));
 }
 
 function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>'"]/g, char => ({
+    return String(value ?? '').replace(/[&<>'"]/g, character => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;',
-    })[char]);
+    })[character]);
 }
 
-function safeListingUrl(value) {
+function safeReferenceUrl(value) {
+    if (!value) return null;
     try {
         const url = new URL(value);
-        if (url.protocol === 'https:' &&
-            (url.hostname === 'market.example' || url.hostname.endsWith('.market.example'))) {
-            return escapeHtml(url.href);
+        if ((url.protocol === 'http:' || url.protocol === 'https:') && !url.username && !url.password) {
+            return url.href;
         }
-    } catch { /* invalid URL */ }
-    return '#';
+    } catch { /* invalid reference */ }
+    return null;
 }
