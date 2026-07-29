@@ -20,6 +20,12 @@ sitesine otomatik istek göndermez ve hesap bilgisi istemez.
    iyi yıl/km/hasar göstergeleri, daha ucuz aynı segment ve yaklaşık `%30` ek
    bütçeye kadar üst segment seçenekleri. Bunlar bakım veya arıza garantisi
    değildir; ekspertiz ve bakım geçmişi ayrıca doğrulanmalıdır.
+8. İlan fiyatı hasara göre düzeltilmiş adil değerin `%70`inden düşükse sonuç
+   “iyi fiyat” yerine “şüpheli fiyat” olur ve ilan ayrıntısı, EİDS/satıcı,
+   ruhsat, hasar kaydı, ekspertiz ve güvenli ödeme kontrol listesi gösterilir.
+
+Hasar düzeltmesi ve şüpheli fiyat eşiğinin kaynakları ile sınırları
+[değerleme güvenliği notunda](docs/valuation_safety.md) açıklanır.
 
 Sonuç bir ekspertiz veya kesin satış değeri değildir. Hazır veri yolu 2026-06
 referans dönemine endekslenmiş tahminleri, manuel yol ise kullanıcının seçtiği

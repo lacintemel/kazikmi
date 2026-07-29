@@ -50,6 +50,10 @@ sıralar. `ml/manual_valuation.py` ardından saf ve ağsız hesaplamayı yapar:
 6. Güven skorunu emsal sayısı, fiyat dağılımı, yıl, kilometre ve hasar
    benzerliğinden hesaplar; manuel yolda en fazla `%95`, türetilmiş çevrimdışı
    veri yolunda en fazla `%82` olabilir.
+7. Emsal fiyatlarını hedef hasar seviyesine normalize eder ve seçilen hasar
+   düzeyine göre yaklaşık `%0–10` değer düzeltmesi uygular.
+8. İstenen fiyat hasara göre adil medyanın `%70`inden düşükse sonucu
+   `suspicious_low` yapar ve işlem öncesi doğrulama uyarıları üretir.
 
 Bu yöntem gizli katsayı veya eğitilmiş model kullanmaz. Sonucun hangi emsallerden
 üretildiği API yanıtında görülebilir.
