@@ -41,5 +41,6 @@ redisdata/
 package-lock.json
 
 # Scraper artifacts
+data/cookies.json
 data/browser_profile/
 data/debug_snapshots/
