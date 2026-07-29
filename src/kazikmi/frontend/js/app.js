@@ -495,7 +495,7 @@ function renderResults(data) {
     renderListingDetails(listing);
     renderVerdict(listing, data.valuation || {});
     renderMarketSummary(data.market_context || {}, data.valuation || {});
-    renderDamage(listing.damage_level ?? 0);
+    renderDamage(listing.damage_level ?? 0, data.valuation || {});
     renderAlternatives(data.same_vehicle_alternatives || []);
     renderMarketRecommendations(data.cross_vehicle_alternatives || []);
     const isOfflineReference = data.valuation?.method === 'offline_reference_median';
@@ -525,6 +525,7 @@ function renderListingDetails(listing) {
 
 function renderVerdict(listing, valuation) {
     const verdictMap = {
+        suspicious_low: { label: '🚨 ŞÜPHELİ FİYAT', cls: 'suspicious-low', color: 'var(--red)', pct: 8 },
         underpriced: { label: '✅ İYİ FİYAT', cls: 'underpriced', color: 'var(--green)', pct: 85 },
         fair: { label: '⚖️ ADİL FİYAT', cls: 'fair', color: 'var(--yellow)', pct: 55 },
         overpriced: { label: '❌ PAHALI', cls: 'overpriced', color: 'var(--red)', pct: 25 },
@@ -538,10 +539,24 @@ function renderVerdict(listing, valuation) {
     const deviation = Number(valuation.deviation_pct || 0);
     const explanations = (valuation.explanation_tr || []).map(escapeHtml).join(' · ');
     document.getElementById('verdictConfidence').innerHTML = `
-        Emsal medyanı: <strong>${formatPrice(valuation.predicted_price)}</strong>
+        Hasara göre adil değer: <strong>${formatPrice(valuation.predicted_price)}</strong>
         &nbsp;|&nbsp; Sapma: <strong>${deviation > 0 ? '+' : ''}${deviation.toFixed(1)}%</strong>
         <div class="explanation-list">${explanations}</div>
     `;
+    const riskAlert = document.getElementById('priceRiskAlert');
+    const riskFlags = valuation.risk_flags || [];
+    if (riskFlags.length) {
+        const heading = valuation.risk_level === 'high'
+            ? 'İşlem yapmadan önce ilanı ayrıntılı inceleyin'
+            : 'Satın almadan önce doğrulayın';
+        riskAlert.innerHTML = `
+            <strong>${escapeHtml(heading)}</strong>
+            <ul>${riskFlags.map(flag => `<li>${escapeHtml(flag)}</li>`).join('')}</ul>`;
+        riskAlert.hidden = false;
+    } else {
+        riskAlert.replaceChildren();
+        riskAlert.hidden = true;
+    }
 }
 
 function renderMarketSummary(context, valuation) {
@@ -557,7 +572,7 @@ function renderMarketSummary(context, valuation) {
     document.getElementById('trustScore').textContent = `${Math.round((valuation.confidence || 0) * 100)}%`;
 }
 
-function renderDamage(level) {
+function renderDamage(level, valuation = {}) {
     const labels = ['Hasarsız', 'Çok Hafif', 'Hafif Hasar', 'Orta Hasar', 'Ağır Hasar'];
     const colors = ['level-0', 'level-1', 'level-2', 'level-3', 'level-4'];
     document.getElementById('damageMeter').innerHTML = Array.from({ length: 5 }, (_, index) =>
@@ -566,6 +581,13 @@ function renderDamage(level) {
     const label = document.getElementById('damageLabel');
     label.textContent = labels[level] || 'Bilinmiyor';
     label.style.color = level === 0 ? 'var(--green)' : level <= 2 ? 'var(--yellow)' : 'var(--red)';
+    const impact = document.getElementById('damagePriceImpact');
+    const adjustment = Number(valuation.damage_adjustment_pct || 0);
+    if (level > 0 && valuation.undamaged_predicted_price) {
+        impact.textContent = `Hasarsız eşdeğer ${formatPrice(valuation.undamaged_predicted_price)}; seçilen hasar seviyesi adil değeri yaklaşık %${Math.abs(adjustment).toFixed(1)} düşürdü.`;
+    } else {
+        impact.textContent = 'Hasar kaynaklı fiyat indirimi uygulanmadı.';
+    }
 }
 
 function renderAlternatives(alternatives) {
@@ -713,7 +735,9 @@ function setActionStatus(message, isError = false) {
 }
 
 function verdictLabel(verdict) {
-    return ({ underpriced: 'İyi fiyat', fair: 'Adil fiyat', overpriced: 'Pahalı' })[verdict] || 'Veri yetersiz';
+    return ({
+        suspicious_low: 'Şüpheli fiyat', underpriced: 'İyi fiyat', fair: 'Adil fiyat', overpriced: 'Pahalı',
+    })[verdict] || 'Veri yetersiz';
 }
 
 function showError(message) {
