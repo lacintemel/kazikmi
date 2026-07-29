@@ -1,20 +1,20 @@
 # KazikMi Yerel MVP Mimarisi
 
-KazikMi'nin aktif ürün akışı yalnızca kullanıcının elle sağladığı hedef araç ve
-emsal verileriyle çalışır. Uygulama harici ilan sitelerine erişmez.
+KazikMi'nin aktif ürün akışı içe aktarılmış çevrimdışı referans verisi veya
+kullanıcının elle sağladığı emsallerle çalışır. Uygulama harici ilan sitelerine
+erişmez.
 
 ## Aktif veri akışı
 
 ```text
-Hedef araç formu ─┐
-                  ├─> POST /api/v1/manual-analysis
-Emsal satırları ──┤          │
-veya CSV ─────────┘          ├─> fiyat aykırılarını filtrele
-                             ├─> medyan + Q1/Q3 hesapla
-                             ├─> güven ve fiyat sonucu üret
-                             └─> hafif analiz olayını PostgreSQL'e yaz
-                                          │
-                                          └─> sonuç / kaydet / karşılaştır
+Kaynak 50K CSV ─> güvenli importer ─> reference_market.csv.gz
+                                             │
+Hedef araç formu ─> POST /reference-analysis ┤
+                                             ├─> en yakın yerel emsalleri seç
+Emsal satırları/CSV ─> POST /manual-analysis ┤
+                                             ├─> aykırıları filtrele
+                                             ├─> medyan + Q1/Q3 + güven
+                                             └─> sonuç / kaydet / karşılaştır
 ```
 
 ## Güvenlik sınırı
@@ -26,6 +26,8 @@ veya CSV ─────────┘          ├─> fiyat aykırılarını 
   sonucu döndürür.
 - Ürün yetenekleri endpoint'i `automated_marketplace_access=false` ve
   `price_alerts=false` bildirir.
+- `reference-analysis` yalnızca yerel sıkıştırılmış CSV'yi okur ve hiçbir URL'yi
+  çağırmaz.
 - Referans URL'leri yalnızca `http/https` biçiminde doğrulanır; hiçbir backend
   bileşeni tarafından alınmaz.
 
@@ -35,7 +37,9 @@ tabanında pasif olarak durur.
 
 ## Manuel değerleme
 
-`ml/manual_valuation.py` saf ve ağsız hesaplama katmanıdır:
+`ml/reference_market.py` önce marka/seri ve mümkünse paket, yakıt ve vites
+grubunu daraltır; yıl, kilometre, hasar ve kaynak güveniyle en yakın kayıtları
+sıralar. `ml/manual_valuation.py` ardından saf ve ağsız hesaplamayı yapar:
 
 1. En az üç emsal kabul eder.
 2. Dört veya daha fazla emsal varsa 1.5 × IQR dışındaki fiyatları aykırı sayar.
@@ -43,7 +47,8 @@ tabanında pasif olarak durur.
 4. Tahmini değeri emsal medyanından üretir.
 5. Adil aralığı Q1–Q3 ve medyanın en az ±%5 bandıyla oluşturur.
 6. Güven skorunu emsal sayısı, fiyat dağılımı, yıl, kilometre ve hasar
-   benzerliğinden hesaplar; skor en fazla `%95` olabilir.
+   benzerliğinden hesaplar; manuel yolda en fazla `%95`, türetilmiş çevrimdışı
+   veri yolunda en fazla `%82` olabilir.
 
 Bu yöntem gizli katsayı veya eğitilmiş model kullanmaz. Sonucun hangi emsallerden
 üretildiği API yanıtında görülebilir.
@@ -53,17 +58,22 @@ Bu yöntem gizli katsayı veya eğitilmiş model kullanmaz. Sonucun hangi emsall
 ```text
 src/kazikmi/
 ├── api/
-│   ├── routes/analyze.py       # Kapalı otomatik yol + manuel analiz
+│   ├── routes/analyze.py       # Kapalı otomatik + çevrimdışı + manuel analiz
 │   ├── routes/product.py       # Geri bildirim ve yetenekler
 │   └── schemas.py              # Hedef araç ve emsal sözleşmeleri
 ├── frontend/
-│   ├── index.html              # Manuel giriş ve CSV arayüzü
+│   ├── index.html              # Hazır veri, manuel giriş ve CSV arayüzü
 │   ├── js/app.js               # Form, CSV, sonuç ve karşılaştırma
 │   └── css/style.css
 ├── ml/manual_valuation.py      # Robust, ağsız değerleme
+├── ml/reference_market.py      # Yerel emsal seçimi
 ├── models/operations.py        # Analiz olayı ve geri bildirim
 ├── ingestion/                  # Varsayılan olarak devre dışı eski bileşenler
 └── queue/                      # Yerel MVP'de başlatılmayan görevler
+
+scripts/
+├── import_reference_dataset.py # Sızıntısız ve tekrarlanabilir içe aktarma
+└── benchmark_reference_model.py# Grup holdout model karşılaştırması
 ```
 
 ## Çalışan yerel servisler

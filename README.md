@@ -1,20 +1,23 @@
 # KazikMi
 
-KazikMi, kullanıcının elle girdiği hedef araç ve benzer ilan bilgileriyle yerel
-fiyat değerlendirmesi yapan bir MVP'dir. Herhangi bir ilan sitesine otomatik
-istek göndermez ve hesap bilgisi istemez.
+KazikMi, içe aktarılmış çevrimdışı referans verisi veya kullanıcının elle girdiği
+emsallerle yerel fiyat değerlendirmesi yapan bir MVP'dir. Herhangi bir ilan
+sitesine otomatik istek göndermez ve hesap bilgisi istemez.
 
 ## MVP nasıl çalışır?
 
 1. Hedef aracın marka, model, yıl, kilometre, fiyat ve hasar bilgileri girilir.
-2. Aynı marka/modelden en az 3, tercihen 5–10 emsal elle veya CSV ile eklenir.
+2. “Hazır Veriden Analiz Et” yerel veri içinde benzer marka/seri/paket, yıl,
+   kilometre, yakıt ve vites kayıtlarını seçer. Alternatif olarak emsaller elle
+   veya CSV ile eklenebilir.
 3. Belirgin fiyat aykırıları Tukey IQR yöntemiyle hesaplamadan çıkarılır.
-4. Kalan emsallerin medyanı tahmini piyasa değeri olarak kullanılır.
+4. Kalan emsallerin medyanı tahmini referans değer olarak kullanılır.
 5. Q1–Q3 dağılımı ve en az %5 bantla adil fiyat aralığı oluşturulur.
 6. Emsal sayısı, fiyat tutarlılığı ve araç benzerliği güven skorunu belirler.
 
-Sonuç bir ekspertiz veya kesin satış değeri değildir; kullanıcının seçtiği
-emsallerin şeffaf bir özetidir.
+Sonuç bir ekspertiz veya kesin satış değeri değildir. Hazır veri yolu 2026-06
+referans dönemine endekslenmiş tahminleri, manuel yol ise kullanıcının seçtiği
+emsalleri şeffaf biçimde özetler.
 
 ## Güvenli çalışma sınırı
 
@@ -25,6 +28,33 @@ emsallerin şeffaf bir özetidir.
 - Referans linkleri yalnızca tarayıcıda saklanan analiz verisinin parçasıdır;
   sunucu bu adresleri açmaz.
 - Fiyat alarmı manuel MVP'de kapalıdır.
+- Çevrimdışı veri yolu yalnızca `data/reference_market.csv.gz` dosyasını okur.
+- Türetilmiş fiyatı ele veren sütunlar modele veya emsal eşleştirmesine alınmaz;
+  kaynakta sentetik ağır hasarlı sayılan 3.311 satır içe aktarılmaz.
+
+## Sağlanan 50 bin satırlık veriyi hazırlama
+
+Kaynak CSV değişmeden kalır. Güvenli uygulama kopyasını oluşturmak için:
+
+```bash
+.venv/bin/python scripts/import_reference_dataset.py \
+  /path/to/car_price_prediction_2026_guncel_temizlenmis.csv
+```
+
+Bu işlem `data/reference_market.csv.gz` ve ayrıntılı denetim raporu olan
+`data/reference_market_audit.json` dosyalarını üretir. İkisi de kaynak veriden
+yeniden oluşturulabildiği için Git'e eklenmez.
+
+Sızıntısız model karşılaştırmasını yeniden çalıştırmak için:
+
+```bash
+.venv/bin/python scripts/benchmark_reference_model.py
+```
+
+Sağlanan dosyada bütün satırlar aynı `2026-06` döneminde olduğundan gerçek bir
+zamansal test yapılamaz. Benchmark bunun yerine marka/seri/paket/yıl gruplarını
+tamamen ayrı tutan sabit bir grup holdout kullanır. Ayrıntılı veri notları ve
+ölçümler için [referans veri raporuna](docs/reference_dataset.md) bakın.
 
 ## Yerel kurulum
 
@@ -45,9 +75,9 @@ Yerel MVP için Celery worker ve Beat başlatılmaz.
 
 1. Uygulamayı açın.
 2. “Analiz Edilecek Araç” alanlarını doldurun.
-3. En az üç emsal satırına fiyat ve yıl girin; kilometre bilgisi güven skorunu
-   iyileştirir.
-4. “Emsalleri Analiz Et” düğmesine basın.
+3. Hızlı başlangıç için “Hazır Veriden Analiz Et” düğmesine basın.
+4. Kendi güncel emsallerinizi kullanmak isterseniz en az üç satıra fiyat ve yıl
+   girip “Emsalleri Analiz Et” düğmesine basın.
 5. Sonucu tarayıcıya kaydedebilir ve iki/üç analizi karşılaştırabilirsiniz.
 
 “Örnek Doldur” düğmesi formu deneme verileriyle doldurur.
@@ -85,6 +115,25 @@ curl -X POST http://localhost:8000/api/v1/manual-analysis \
   }'
 ```
 
+## Çevrimdışı referans API örneği
+
+```bash
+curl -X POST http://localhost:8000/api/v1/reference-analysis \
+  -H "Content-Type: application/json" \
+  -d '{
+    "target": {
+      "brand": "BMW",
+      "model": "3 Serisi",
+      "package": "320i Sport Line",
+      "year": 2021,
+      "km": 45000,
+      "price": 2900000,
+      "fuel_type": "Benzin",
+      "transmission": "Otomatik"
+    }
+  }'
+```
+
 ## Veri saklama
 
 - Kayıtlı analizler tarayıcının `localStorage` alanında tutulur.
@@ -96,7 +145,7 @@ curl -X POST http://localhost:8000/api/v1/manual-analysis \
 
 ```bash
 .venv/bin/python -m pytest -q
-.venv/bin/ruff check src tests
+.venv/bin/ruff check src tests scripts
 .venv/bin/mypy src
 node --check src/kazikmi/frontend/js/app.js
 .venv/bin/alembic upgrade head --sql
