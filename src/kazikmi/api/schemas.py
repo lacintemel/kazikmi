@@ -190,6 +190,15 @@ class AlternativeDetail(BaseModel):
     recommendation_score: float
     score_breakdown: dict
     why: str  # Human-readable reason
+    recommendation_type: Literal[
+        "same_budget_better",
+        "cheaper_same_segment",
+        "upper_segment_upgrade",
+    ] | None = None
+    segment: str | None = None
+    segment_label: str | None = None
+    price_delta: int | None = None
+    source_confidence: str | None = None
 
 
 class MarketContext(BaseModel):
@@ -198,6 +207,7 @@ class MarketContext(BaseModel):
     segment_label: str | None = None
     peer_count: int = 0
     segment_median_price: int | None = None
+    segment_listing_count: int = 0
     segment_price_range: tuple[int, int] | None = None
     model_median_price: int | None = None
     model_listing_count: int = 0

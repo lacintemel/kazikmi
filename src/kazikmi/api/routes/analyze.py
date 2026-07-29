@@ -33,7 +33,12 @@ from kazikmi.ml.reference_market import (
     validate_reference_vehicle,
 )
 from kazikmi.models.operations import AnalysisEvent
-from kazikmi.recommendation.segment_map import get_segment, get_segment_info
+from kazikmi.recommendation.offline_market import (
+    OfflineMarketRecommendations,
+    OfflineRecommendationTarget,
+    find_offline_market_alternatives,
+)
+from kazikmi.recommendation.segment_map import get_segment, get_segment_label
 
 router = APIRouter()
 VISITOR_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
@@ -113,6 +118,52 @@ def _comparable_similarity(
     }
 
 
+def _market_recommendations(target: ManualVehicleInput) -> OfflineMarketRecommendations:
+    settings = get_settings().reference_data
+    return find_offline_market_alternatives(
+        settings.path,
+        OfflineRecommendationTarget(
+            brand=target.brand,
+            series=target.model,
+            year=target.year,
+            km=target.km,
+            price=target.price,
+            damage_level=target.damage_level,
+        ),
+    )
+
+
+def _recommendation_details(
+    recommendations: OfflineMarketRecommendations | None,
+) -> list[AlternativeDetail]:
+    if recommendations is None:
+        return []
+    return [
+        AlternativeDetail(
+            listing_id=item.reference_id,
+            title=f"{item.title} · Referans #{item.reference_id}",
+            price=item.price,
+            year=item.year,
+            km=item.km,
+            damage_level=item.damage_level,
+            recommendation_score=item.score,
+            score_breakdown={
+                "price_delta": item.price_delta,
+                "candidate_year": item.year,
+                "candidate_km": item.km,
+                "source_confidence": item.source_confidence,
+            },
+            why=item.reason,
+            recommendation_type=item.recommendation_type,
+            segment=item.segment,
+            segment_label=item.segment_label,
+            price_delta=item.price_delta,
+            source_confidence=item.source_confidence,
+        )
+        for item in recommendations.alternatives
+    ]
+
+
 def _build_manual_response(
     request: ManualAnalysisRequest,
     *,
@@ -122,6 +173,7 @@ def _build_manual_response(
     extra_explanations: list[str] | None = None,
     confidence_cap: float | None = None,
     display_comparables: list[ManualComparableInput] | None = None,
+    market_recommendations: OfflineMarketRecommendations | None = None,
 ) -> AnalysisResponse:
     target = request.target
     decision = valuate_manual_comparables(
@@ -180,8 +232,11 @@ def _build_manual_response(
         )
     alternatives.sort(key=lambda item: item.recommendation_score, reverse=True)
 
-    segment = get_segment(target.brand, target.model)
-    segment_info = get_segment_info(segment) if segment else None
+    segment = (
+        market_recommendations.target_segment
+        if market_recommendations is not None
+        else get_segment(target.brand, target.model)
+    )
     explanation_tr = list(decision.explanation_tr)
     if method == "offline_reference_median":
         explanation_tr = [
@@ -206,8 +261,18 @@ def _build_manual_response(
     )
     market_context = MarketContext(
         segment=segment,
-        segment_label=segment_info.get("label") if segment_info else None,
+        segment_label=get_segment_label(segment),
         peer_count=len(decision.accepted_indexes),
+        segment_median_price=(
+            market_recommendations.segment_median_price
+            if market_recommendations is not None
+            else None
+        ),
+        segment_listing_count=(
+            market_recommendations.segment_listing_count
+            if market_recommendations is not None
+            else 0
+        ),
         segment_price_range=(decision.lower_bound, decision.upper_bound),
         model_median_price=decision.predicted_price,
         model_listing_count=len(decision.accepted_indexes),
@@ -216,6 +281,7 @@ def _build_manual_response(
         listing=listing,
         valuation=valuation,
         same_vehicle_alternatives=alternatives,
+        cross_vehicle_alternatives=_recommendation_details(market_recommendations),
         market_context=market_context,
     )
 
@@ -254,7 +320,11 @@ async def analyze_manual_comparables(
     """Analyze only the values supplied in the request; perform no remote fetch."""
     request = request.model_copy(update={"target": _catalog_validated_target(request.target)})
     analysis_key = f"manual-{uuid4().hex}"
-    response = _build_manual_response(request, analysis_key=analysis_key)
+    response = _build_manual_response(
+        request,
+        analysis_key=analysis_key,
+        market_recommendations=_market_recommendations(request.target),
+    )
 
     return await _record_analysis(response, http_request, session)
 
@@ -325,6 +395,7 @@ async def analyze_offline_reference(
         seller_type="Çevrimdışı referans veri",
         confidence_cap=round(confidence_cap, 2),
         display_comparables=display_comparables,
+        market_recommendations=_market_recommendations(target),
         extra_explanations=[
             f"{matched_name} için {match.pool_size} aday içinden en yakın {len(match.peers)} kayıt seçildi",
             f"Referans dönemi {match.reference_period}; fiyatlar canlı ilan değil, 2026 tahmin verisidir",

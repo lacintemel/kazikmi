@@ -16,6 +16,10 @@ sitesine otomatik istek göndermez ve hesap bilgisi istemez.
 4. Kalan emsallerin medyanı tahmini referans değer olarak kullanılır.
 5. Q1–Q3 dağılımı ve en az %5 bantla adil fiyat aralığı oluşturulur.
 6. Emsal sayısı, fiyat tutarlılığı ve araç benzerliği güven skorunu belirler.
+7. Yerel veri içindeki segment eşleşmeleri üç grupta sunulur: aynı bütçede daha
+   iyi yıl/km/hasar göstergeleri, daha ucuz aynı segment ve yaklaşık `%30` ek
+   bütçeye kadar üst segment seçenekleri. Bunlar bakım veya arıza garantisi
+   değildir; ekspertiz ve bakım geçmişi ayrıca doğrulanmalıdır.
 
 Sonuç bir ekspertiz veya kesin satış değeri değildir. Hazır veri yolu 2026-06
 referans dönemine endekslenmiş tahminleri, manuel yol ise kullanıcının seçtiği
@@ -80,8 +84,8 @@ Yerel MVP için Celery worker ve Beat başlatılmaz.
    yazarak bulun. Büyük/küçük harf farkları düzeltilir; yazım hatalarında yakın
    geçerli seçenekler gösterilir.
 3. Hızlı başlangıç için “Hazır Veriden Analiz Et” düğmesine basın.
-4. Kendi güncel emsallerinizi kullanmak isterseniz en az üç satıra fiyat ve yıl
-   girip “Emsalleri Analiz Et” düğmesine basın.
+4. Alt bölümdeki düğme emsal satırları boşken yerel veriyi kullanır. Kendi güncel
+   emsallerinizi kullanmak isterseniz en az üç satıra fiyat ve yıl girin.
 5. Sonucu tarayıcıya kaydedebilir ve iki/üç analizi karşılaştırabilirsiniz.
 
 “Örnek Doldur” düğmesi formu deneme verileriyle doldurur.

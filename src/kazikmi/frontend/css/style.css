@@ -709,6 +709,61 @@ body {
   text-align: right;
 }
 
+/* ── Budget recommendations ────────────────────────────── */
+.recommendation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.recommendation-group {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.recommendation-group h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.recommendation-group > p {
+  min-height: 38px;
+  margin: 0 0 14px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.recommendation-item {
+  padding: 13px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.recommendation-item:last-child { margin-bottom: 0; }
+.recommendation-item .alt-price { margin-top: 8px; text-align: left; }
+.recommendation-item .alt-reason { margin-top: 7px; color: var(--text-secondary); text-align: left; line-height: 1.5; }
+
+.recommendation-delta {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+}
+
+.recommendation-delta.positive { color: var(--yellow); }
+
+.recommendation-disclaimer {
+  margin: 16px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 /* ── Product actions, saved analyses and comparison ───── */
 .product-actions { margin-bottom: 20px; }
 
@@ -838,7 +893,7 @@ body {
 
 /* ── Responsive ────────────────────────────────────────── */
 @media (max-width: 768px) {
-  .grid-2, .grid-3 {
+  .grid-2, .grid-3, .recommendation-grid {
     grid-template-columns: 1fr;
   }
 

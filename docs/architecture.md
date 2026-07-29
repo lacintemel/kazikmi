@@ -14,6 +14,7 @@ Hedef araç formu ─> POST /reference-analysis ┤
 Emsal satırları/CSV ─> POST /manual-analysis ┤
                                              ├─> aykırıları filtrele
                                              ├─> medyan + Q1/Q3 + güven
+                                             ├─> aynı segment / ucuz / üst segment öner
                                              └─> sonuç / kaydet / karşılaştır
 ```
 
@@ -53,6 +54,12 @@ sıralar. `ml/manual_valuation.py` ardından saf ve ağsız hesaplamayı yapar:
 Bu yöntem gizli katsayı veya eğitilmiş model kullanmaz. Sonucun hangi emsallerden
 üretildiği API yanıtında görülebilir.
 
+`recommendation/offline_market.py` hedef aracın segmentini yerel katalogda
+eşleştirir. Kaynak güveni yüksek/orta ve en az üç kaydı olan araç gruplarından
+aynı bütçede daha iyi yıl/km/hasar göstergeleri, daha ucuz aynı segment ve en
+fazla yaklaşık `%30` ek bütçeyle üst segment adayları seçer. Arıza ve bakım
+geçmişi veride bulunmadığından öneriler kesin güvenilirlik iddiası taşımaz.
+
 ## Temel bileşenler
 
 ```text
@@ -67,6 +74,7 @@ src/kazikmi/
 │   └── css/style.css
 ├── ml/manual_valuation.py      # Robust, ağsız değerleme
 ├── ml/reference_market.py      # Yerel emsal seçimi
+├── recommendation/offline_market.py # Bütçe ve segment önerileri
 ├── models/operations.py        # Analiz olayı ve geri bildirim
 ├── ingestion/                  # Varsayılan olarak devre dışı eski bileşenler
 └── queue/                      # Yerel MVP'de başlatılmayan görevler
