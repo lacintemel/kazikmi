@@ -302,20 +302,23 @@ async function analyzeManual(event) {
         let target = readTargetVehicle();
         const comparables = readComparableRows();
         validateTarget(target);
-        if (comparables.length < 3) {
-            throw new Error('Analiz için en az üç eksiksiz emsal ekleyin.');
+        if (comparables.length > 0 && comparables.length < 3) {
+            throw new Error('Manuel emsal kullanacaksanız en az üç eksiksiz emsal ekleyin veya satırları boş bırakın.');
         }
         target = await validateCatalogTarget(target);
 
         button.disabled = true;
-        button.innerHTML = '<span class="spinner"></span>Hesaplanıyor…';
-        const response = await fetch(`${API_BASE}/api/v1/manual-analysis`, {
+        const useManualComparables = comparables.length >= 3;
+        button.innerHTML = '<span class="spinner"></span>Fiyat ve alternatifler hesaplanıyor…';
+        const endpoint = useManualComparables ? 'manual-analysis' : 'reference-analysis';
+        const payload = useManualComparables ? { target, comparables } : { target };
+        const response = await fetch(`${API_BASE}/api/v1/${endpoint}`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'X-Visitor-ID': getVisitorId(),
             },
-            body: JSON.stringify({ target, comparables }),
+            body: JSON.stringify(payload),
         });
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(apiErrorMessage(body, response.status));
@@ -324,7 +327,7 @@ async function analyzeManual(event) {
         showError(error.message || 'Analiz sırasında bir hata oluştu.');
     } finally {
         button.disabled = false;
-        button.textContent = 'Emsalleri Analiz Et';
+        button.textContent = 'Fiyatı ve Alternatifleri Analiz Et';
     }
 }
 
@@ -494,6 +497,7 @@ function renderResults(data) {
     renderMarketSummary(data.market_context || {}, data.valuation || {});
     renderDamage(listing.damage_level ?? 0);
     renderAlternatives(data.same_vehicle_alternatives || []);
+    renderMarketRecommendations(data.cross_vehicle_alternatives || []);
     const isOfflineReference = data.valuation?.method === 'offline_reference_median';
     document.getElementById('valuationMethodSubtitle').textContent = isOfflineReference
         ? '2026-06 çevrimdışı referans medyanı'
@@ -546,6 +550,10 @@ function renderMarketSummary(context, valuation) {
     const range = context.segment_price_range;
     document.getElementById('marketRange').textContent =
         Array.isArray(range) ? `${formatPrice(range[0])} – ${formatPrice(range[1])}` : '—';
+    document.getElementById('marketSegment').textContent = context.segment_label || 'Eşleşme yok';
+    document.getElementById('segmentMedian').textContent = context.segment_median_price
+        ? `${formatPrice(context.segment_median_price)} (${formatNumber(context.segment_listing_count)} kayıt)`
+        : '—';
     document.getElementById('trustScore').textContent = `${Math.round((valuation.confidence || 0) * 100)}%`;
 }
 
@@ -581,6 +589,44 @@ function renderAlternatives(alternatives) {
             ? `<a class="alt-item" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${content}</a>`
             : `<div class="alt-item">${content}</div>`;
     }).join('');
+}
+
+function renderMarketRecommendations(alternatives) {
+    const groups = {
+        same_budget_better: document.getElementById('sameBudgetRecommendations'),
+        cheaper_same_segment: document.getElementById('cheaperRecommendations'),
+        upper_segment_upgrade: document.getElementById('upgradeRecommendations'),
+    };
+    const emptyMessages = {
+        same_budget_better: 'Bu bütçede göstergeleri belirgin biçimde daha iyi güvenli aday bulunamadı.',
+        cheaper_same_segment: 'Kalite sınırlarını koruyan daha ucuz bir aday bulunamadı.',
+        upper_segment_upgrade: 'Yaklaşık %30 ek bütçe içinde uygun üst segment adayı bulunamadı.',
+    };
+
+    Object.entries(groups).forEach(([type, container]) => {
+        const items = alternatives.filter(item => item.recommendation_type === type);
+        if (!items.length) {
+            container.innerHTML = `<p class="empty-state">${escapeHtml(emptyMessages[type])}</p>`;
+            return;
+        }
+        container.innerHTML = items.map(item => {
+            const delta = Number(item.price_delta || 0);
+            const deltaText = delta > 0
+                ? `${formatPrice(delta)} ek bütçe`
+                : delta < 0
+                    ? `${formatPrice(Math.abs(delta))} daha ucuz`
+                    : 'Aynı fiyat seviyesi';
+            const deltaClass = delta > 0 ? 'positive' : '';
+            return `
+                <article class="recommendation-item">
+                    <div class="alt-title">${escapeHtml(item.title || 'Alternatif araç')}</div>
+                    <div class="alt-meta">${escapeHtml(`${item.segment_label || 'Segment'} · ${item.year} · ${formatNumber(item.km)} km · Kaynak güveni: ${item.source_confidence || '—'}`)}</div>
+                    <div class="alt-price">${formatPrice(item.price)}</div>
+                    <span class="recommendation-delta ${deltaClass}">${escapeHtml(deltaText)}</span>
+                    <div class="alt-reason">${escapeHtml(item.why || '')}</div>
+                </article>`;
+        }).join('');
+    });
 }
 
 function readSavedAnalyses() {

@@ -124,8 +124,8 @@
                         <div class="header-copy">
                             <div class="card-icon" style="background: rgba(139, 92, 246, 0.1); color: #a78bfa;">📊</div>
                             <div>
-                                <div class="card-title">2. Kendi Emsalleriniz (alternatif)</div>
-                                <div class="card-subtitle">Güncel ilanları kendiniz seçmek isterseniz en az 3, tercihen 5–10 emsal ekleyin</div>
+                                <div class="card-title">2. Güncel Emsalleriniz (isteğe bağlı)</div>
+                                <div class="card-subtitle">En az 3 emsal ekleyin; boş bırakırsanız fiyat ve alternatifler yerel veriden hesaplanır</div>
                             </div>
                         </div>
                         <div class="toolbar">
@@ -158,7 +158,7 @@
                     </div>
                     <div class="form-footer">
                         <p class="row-count" id="comparableCount">0 emsal</p>
-                        <button id="analyzeBtn" class="search-btn" type="submit">Emsalleri Analiz Et</button>
+                        <button id="analyzeBtn" class="search-btn" type="submit">Fiyatı ve Alternatifleri Analiz Et</button>
                     </div>
                 </div>
             </form>
@@ -211,6 +211,8 @@
                     <div class="detail-row"><span class="detail-label">Kullanılan emsal</span><span class="detail-value" id="peerCount">—</span></div>
                     <div class="detail-row"><span class="detail-label">Emsal medyanı</span><span class="detail-value" id="marketMedian">—</span></div>
                     <div class="detail-row"><span class="detail-label">Adil fiyat aralığı</span><span class="detail-value" id="marketRange">—</span></div>
+                    <div class="detail-row"><span class="detail-label">Araç segmenti</span><span class="detail-value" id="marketSegment">—</span></div>
+                    <div class="detail-row"><span class="detail-label">Segment medyanı</span><span class="detail-value" id="segmentMedian">—</span></div>
                     <div class="detail-row"><span class="detail-label">Güven skoru</span><span class="detail-value" id="trustScore">—</span></div>
                 </div>
 
@@ -225,6 +227,34 @@
                     <div class="damage-meter" id="damageMeter"></div>
                     <div class="detail-value" id="damageLabel" style="text-align:center; margin-top: 8px;">—</div>
                 </div>
+            </div>
+
+            <div class="card recommendations-card" id="recommendationsCard" style="margin-bottom: 20px;">
+                <div class="card-header">
+                    <div class="card-icon" style="background: var(--green-bg); color: var(--green);">💡</div>
+                    <div>
+                        <div class="card-title">Bütçene Göre Araç Önerileri</div>
+                        <div class="card-subtitle">Aynı segment, daha ucuz seçenek ve makul ek bütçeyle üst segment karşılaştırması</div>
+                    </div>
+                </div>
+                <div class="recommendation-grid">
+                    <section class="recommendation-group">
+                        <h3>Bu bütçede daha iyi göstergeler</h3>
+                        <p>Daha yeni, daha düşük kilometreli veya daha az hasarlı aynı segment seçenekleri.</p>
+                        <div id="sameBudgetRecommendations"></div>
+                    </section>
+                    <section class="recommendation-group">
+                        <h3>Daha ucuza aynı segment</h3>
+                        <p>Temel araç sınıfını koruyarak bütçeyi düşürebilecek seçenekler.</p>
+                        <div id="cheaperRecommendations"></div>
+                    </section>
+                    <section class="recommendation-group">
+                        <h3>Biraz daha ekleyip üst segment</h3>
+                        <p>En fazla yaklaşık %30 ek bütçe ile ulaşılabilen üst sınıf seçenekler.</p>
+                        <div id="upgradeRecommendations"></div>
+                    </section>
+                </div>
+                <p class="recommendation-disclaimer">Öneriler 2026-06 çevrimdışı verisindeki fiyat, yıl, kilometre ve hasar göstergelerine dayanır; canlı ilan, arıza garantisi veya ekspertiz yerine geçmez.</p>
             </div>
 
             <div class="card" id="altCard" style="margin-bottom: 20px;">
