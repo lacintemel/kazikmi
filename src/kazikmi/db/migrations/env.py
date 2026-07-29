@@ -5,6 +5,7 @@ Imports all models to ensure they are registered with SQLAlchemy's
 metadata before generating migrations.
 """
 
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -28,6 +29,12 @@ from kazikmi.models.vehicle import Brand, Model, Package  # noqa: F401
 
 # Alembic Config object
 config = context.config
+
+# Alembic's checked-in URL is only a safe local fallback. Runtime configuration
+# (including Docker's ``postgres`` hostname) must win during real migrations.
+runtime_database_url = os.getenv("DATABASE_URL")
+if runtime_database_url:
+    config.set_main_option("sqlalchemy.url", runtime_database_url.replace("%", "%%"))
 
 # Logging configuration
 if config.config_file_name is not None:

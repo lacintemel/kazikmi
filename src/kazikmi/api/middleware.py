@@ -12,7 +12,7 @@ from starlette.requests import Request
 
 
 class AnalysisRateLimitMiddleware(BaseHTTPMiddleware):
-    """Per-process fixed-window guard for the browser-backed analysis route."""
+    """Per-process fixed-window guard for analysis routes."""
 
     def __init__(self, app, *, requests_per_minute: int) -> None:
         super().__init__(app)
@@ -21,7 +21,10 @@ class AnalysisRateLimitMiddleware(BaseHTTPMiddleware):
         self.lock = asyncio.Lock()
 
     async def dispatch(self, request: Request, call_next):
-        if request.method != "POST" or request.url.path != "/api/v1/analyze":
+        if request.method != "POST" or request.url.path not in {
+            "/api/v1/analyze",
+            "/api/v1/manual-analysis",
+        }:
             return await call_next(request)
 
         client = request.client.host if request.client else "unknown"

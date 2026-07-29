@@ -8,14 +8,91 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # ── Request Schemas ──────────────────────────────────────────
 
 class AnalyzeRequest(BaseModel):
-    """Request to analyze a listing URL."""
+    """Legacy URL-analysis request; automated marketplace access is disabled."""
     url: str = Field(..., description="Listing URL to analyze")
+
+
+def _validate_reference_url(value: str | None) -> str | None:
+    """Validate a user-kept reference without ever fetching it server-side."""
+    if value is None or not value.strip():
+        return None
+    value = value.strip()
+    parsed = urlsplit(value)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise ValueError("Referans bağlantısı http veya https olmalıdır")
+    if parsed.username or parsed.password:
+        raise ValueError("Referans bağlantısında kullanıcı bilgisi bulunamaz")
+    return value
+
+
+class ManualVehicleInput(BaseModel):
+    """Target vehicle details entered directly by the user."""
+
+    brand: str = Field(min_length=1, max_length=100)
+    model: str = Field(min_length=1, max_length=100)
+    package: str | None = Field(default=None, max_length=200)
+    year: int = Field(ge=1950, le=2100)
+    km: int = Field(ge=0, le=2_000_000)
+    price: int = Field(gt=0, le=100_000_000)
+    city: str | None = Field(default=None, max_length=100)
+    fuel_type: str | None = Field(default=None, max_length=30)
+    transmission: str | None = Field(default=None, max_length=30)
+    damage_level: int = Field(default=0, ge=0, le=4)
+    reference_url: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("brand", "model")
+    @classmethod
+    def required_text_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Alan boş bırakılamaz")
+        return value
+
+    @field_validator("package", "city", "fuel_type", "transmission")
+    @classmethod
+    def normalize_optional_text(cls, value: str | None) -> str | None:
+        return value.strip() or None if value is not None else None
+
+    @field_validator("reference_url")
+    @classmethod
+    def validate_reference_url(cls, value: str | None) -> str | None:
+        return _validate_reference_url(value)
+
+
+class ManualComparableInput(BaseModel):
+    """One comparable listing copied manually by the user."""
+
+    title: str | None = Field(default=None, max_length=250)
+    price: int = Field(gt=0, le=100_000_000)
+    year: int = Field(ge=1950, le=2100)
+    km: int | None = Field(default=None, ge=0, le=2_000_000)
+    city: str | None = Field(default=None, max_length=100)
+    damage_level: int = Field(default=0, ge=0, le=4)
+    reference_url: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("title", "city")
+    @classmethod
+    def normalize_optional_text(cls, value: str | None) -> str | None:
+        return value.strip() or None if value is not None else None
+
+    @field_validator("reference_url")
+    @classmethod
+    def validate_reference_url(cls, value: str | None) -> str | None:
+        return _validate_reference_url(value)
+
+
+class ManualAnalysisRequest(BaseModel):
+    """Local MVP valuation request backed only by user-entered comparables."""
+
+    target: ManualVehicleInput
+    comparables: list[ManualComparableInput] = Field(min_length=3, max_length=50)
 
 
 class ListingFilterRequest(BaseModel):
@@ -39,6 +116,7 @@ class ListingDetail(BaseModel):
     id: int
     external_id: str
     url: str
+    reference_url: str | None = None
     raw_title: str
     brand: str | None = None
     model: str | None = None

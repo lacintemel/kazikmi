@@ -16,6 +16,7 @@ from kazikmi.security import UnsafeUrlError, validate_marketplace_url
 
 router = APIRouter()
 VISITOR_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+MANUAL_REFERENCE_PATTERN = re.compile(r"^manual://[A-Za-z0-9_-]{8,80}$")
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 VisitorQuery = Annotated[str, Query(min_length=8, max_length=64)]
 
@@ -26,16 +27,29 @@ def _validate_visitor_id(visitor_id: str) -> str:
     return visitor_id
 
 
+@router.get("/capabilities")
+async def get_capabilities() -> dict[str, bool]:
+    """Expose optional product features that are configured for this instance."""
+    return {
+        "manual_analysis": True,
+        "automated_marketplace_access": False,
+        "price_alerts": False,
+    }
+
+
 @router.post("/feedback", status_code=201)
 async def create_feedback(
     request: FeedbackRequest,
     session: SessionDep,
 ) -> dict[str, int | str]:
     visitor_id = _validate_visitor_id(request.visitor_id)
-    try:
-        listing_url = validate_marketplace_url(request.listing_url, require_listing=True)
-    except UnsafeUrlError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if MANUAL_REFERENCE_PATTERN.fullmatch(request.listing_url):
+        listing_url = request.listing_url
+    else:
+        try:
+            listing_url = validate_marketplace_url(request.listing_url, require_listing=True)
+        except UnsafeUrlError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     if request.analysis_id is not None:
         event = await session.get(AnalysisEvent, request.analysis_id)
@@ -58,27 +72,13 @@ async def create_feedback(
 
 @router.post("/alerts", response_model=PriceAlertResponse, status_code=201)
 async def create_price_alert(
-    request: PriceAlertRequest,
-    session: SessionDep,
+    _request: PriceAlertRequest,
+    _session: SessionDep,
 ) -> PriceAlert:
-    visitor_id = _validate_visitor_id(request.visitor_id)
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", request.email):
-        raise HTTPException(status_code=422, detail="Geçerli bir e-posta adresi girin")
-    try:
-        listing_url = validate_marketplace_url(request.listing_url, require_listing=True)
-    except UnsafeUrlError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-    alert = PriceAlert(
-        visitor_id=visitor_id,
-        listing_url=listing_url,
-        external_id=request.external_id,
-        email=request.email.lower(),
-        target_price=request.target_price,
+    raise HTTPException(
+        status_code=503,
+        detail="Fiyat alarmı manuel MVP sürümünde henüz etkin değil",
     )
-    session.add(alert)
-    await session.flush()
-    return alert
 
 
 @router.get("/alerts", response_model=list[PriceAlertResponse])
