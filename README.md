@@ -6,7 +6,9 @@ sitesine otomatik istek göndermez ve hesap bilgisi istemez.
 
 ## MVP nasıl çalışır?
 
-1. Hedef aracın marka, model, yıl, kilometre, fiyat ve hasar bilgileri girilir.
+1. Marka, seri/model, paket, yıl, yakıt ve vites yerel katalogdan seçilir veya
+   yazılabilir seçim kutularında aranır; katalogda bulunmayan değerle analiz
+   başlatılmaz. Kilometre, fiyat, şehir ve hasar bilgileri ayrıca girilir.
 2. “Hazır Veriden Analiz Et” yerel veri içinde benzer marka/seri/paket, yıl,
    kilometre, yakıt ve vites kayıtlarını seçer. Alternatif olarak emsaller elle
    veya CSV ile eklenebilir.
@@ -74,7 +76,9 @@ Yerel MVP için Celery worker ve Beat başlatılmaz.
 ## Kullanım
 
 1. Uygulamayı açın.
-2. “Analiz Edilecek Araç” alanlarını doldurun.
+2. “Analiz Edilecek Araç” bölümünde katalog değerlerini listeden seçin veya
+   yazarak bulun. Büyük/küçük harf farkları düzeltilir; yazım hatalarında yakın
+   geçerli seçenekler gösterilir.
 3. Hızlı başlangıç için “Hazır Veriden Analiz Et” düğmesine basın.
 4. Kendi güncel emsallerinizi kullanmak isterseniz en az üç satıra fiyat ve yıl
    girip “Emsalleri Analiz Et” düğmesine basın.

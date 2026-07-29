@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kazikmi.api.schemas import (
@@ -15,8 +15,10 @@ from kazikmi.api.schemas import (
     ListingDetail,
     ManualAnalysisRequest,
     ManualComparableInput,
+    ManualVehicleInput,
     MarketContext,
     ReferenceAnalysisRequest,
+    ReferenceOptionsResponse,
     ValuationResult,
 )
 from kazikmi.config import get_settings
@@ -27,6 +29,8 @@ from kazikmi.ml.reference_market import (
     ReferenceVehicle,
     ReferenceVehicleNotFoundError,
     find_reference_peers,
+    get_reference_options,
+    validate_reference_vehicle,
 )
 from kazikmi.models.operations import AnalysisEvent
 from kazikmi.recommendation.segment_map import get_segment, get_segment_info
@@ -53,6 +57,41 @@ def _vehicle_input(item) -> ManualVehicle:
         year=item.year,
         km=item.km,
         damage_level=item.damage_level,
+    )
+
+
+def _catalog_validated_target(target: ManualVehicleInput) -> ManualVehicleInput:
+    """Reject API requests that bypass the catalog-constrained form controls."""
+    settings = get_settings().reference_data
+    if not settings.enabled:
+        raise HTTPException(status_code=503, detail="Araç seçenekleri kataloğu kapalıdır")
+    try:
+        validated = validate_reference_vehicle(
+            settings.path,
+            ReferenceVehicle(
+                brand=target.brand,
+                series=target.model,
+                package=target.package,
+                year=target.year,
+                km=target.km,
+                fuel_type=target.fuel_type,
+                transmission=target.transmission,
+                damage_level=target.damage_level,
+            ),
+            minimum_group_size=settings.min_peers,
+        )
+    except ReferenceMarketUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ReferenceVehicleNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return target.model_copy(
+        update={
+            "brand": validated.brand,
+            "model": validated.series,
+            "package": validated.package,
+            "fuel_type": validated.fuel_type,
+            "transmission": validated.transmission,
+        }
     )
 
 
@@ -213,6 +252,7 @@ async def analyze_manual_comparables(
     session: AsyncSession = Depends(get_session),
 ) -> AnalysisResponse:
     """Analyze only the values supplied in the request; perform no remote fetch."""
+    request = request.model_copy(update={"target": _catalog_validated_target(request.target)})
     analysis_key = f"manual-{uuid4().hex}"
     response = _build_manual_response(request, analysis_key=analysis_key)
 
@@ -229,7 +269,7 @@ async def analyze_offline_reference(
     settings = get_settings().reference_data
     if not settings.enabled:
         raise HTTPException(status_code=503, detail="Çevrimdışı referans analizi kapalıdır")
-    target = request.target
+    target = _catalog_validated_target(request.target)
     try:
         match = find_reference_peers(
             settings.path,
@@ -293,6 +333,45 @@ async def analyze_offline_reference(
         ],
     )
     return await _record_analysis(response, http_request, session)
+
+
+@router.get("/reference-options", response_model=ReferenceOptionsResponse)
+async def reference_options(
+    brand: str | None = Query(default=None, max_length=100),
+    series: str | None = Query(default=None, max_length=100),
+    package: str | None = Query(default=None, max_length=200),
+) -> ReferenceOptionsResponse:
+    """Return catalog values for dependent writable selection controls."""
+    settings = get_settings().reference_data
+    if not settings.enabled:
+        raise HTTPException(status_code=503, detail="Çevrimdışı referans analizi kapalıdır")
+    if series and not brand:
+        raise HTTPException(status_code=422, detail="Seri seçimi için önce marka gereklidir")
+    if package and not series:
+        raise HTTPException(status_code=422, detail="Paket seçimi için önce seri gereklidir")
+    try:
+        options = get_reference_options(
+            settings.path,
+            brand=brand,
+            series=series,
+            package=package,
+            minimum_group_size=settings.min_peers,
+        )
+    except ReferenceMarketUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ReferenceVehicleNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return ReferenceOptionsResponse(
+        brands=list(options.brands),
+        series=list(options.series),
+        packages=list(options.packages),
+        years=list(options.years),
+        fuel_types=list(options.fuel_types),
+        transmissions=list(options.transmissions),
+        selected_brand=options.selected_brand,
+        selected_series=options.selected_series,
+        selected_package=options.selected_package,
+    )
 
 
 @router.get("/demo", response_model=AnalysisResponse)

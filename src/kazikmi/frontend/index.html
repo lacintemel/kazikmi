@@ -45,26 +45,30 @@
                         <div class="card-icon" style="background: var(--blue-bg); color: var(--blue);">🚗</div>
                         <div>
                             <div class="card-title">1. Analiz Edilecek Araç</div>
-                            <div class="card-subtitle">İlandan gördüğünüz temel bilgileri elle girin</div>
+                            <div class="card-subtitle">Katalogdaki bir değeri listeden seçin veya yazarak bulun</div>
                         </div>
                     </div>
 
                     <div class="form-grid">
                         <label class="form-field">
                             <span>Marka *</span>
-                            <input id="targetBrand" maxlength="100" placeholder="BMW" required>
+                            <input id="targetBrand" list="brandOptions" maxlength="100" placeholder="Yazın veya seçin" autocomplete="off" required>
+                            <datalist id="brandOptions"></datalist>
                         </label>
                         <label class="form-field">
-                            <span>Model *</span>
-                            <input id="targetModel" maxlength="100" placeholder="3 Serisi" required>
+                            <span>Seri / Model *</span>
+                            <input id="targetModel" list="seriesOptions" maxlength="100" placeholder="Önce marka seçin" autocomplete="off" required>
+                            <datalist id="seriesOptions"></datalist>
                         </label>
                         <label class="form-field">
                             <span>Paket</span>
-                            <input id="targetPackage" maxlength="200" placeholder="320i Sport Line">
+                            <input id="targetPackage" list="packageOptions" maxlength="200" placeholder="Yazın veya seçin" autocomplete="off">
+                            <datalist id="packageOptions"></datalist>
                         </label>
                         <label class="form-field">
                             <span>Yıl *</span>
-                            <input id="targetYear" type="number" min="1950" max="2100" placeholder="2021" required>
+                            <input id="targetYear" list="yearOptions" type="number" min="1950" max="2100" placeholder="Yazın veya seçin" required>
+                            <datalist id="yearOptions"></datalist>
                         </label>
                         <label class="form-field">
                             <span>Kilometre *</span>
@@ -80,23 +84,13 @@
                         </label>
                         <label class="form-field">
                             <span>Yakıt</span>
-                            <select id="targetFuel">
-                                <option value="">Seçiniz</option>
-                                <option>Benzin</option>
-                                <option>Dizel</option>
-                                <option>Hibrit</option>
-                                <option>Elektrik</option>
-                                <option>LPG</option>
-                            </select>
+                            <input id="targetFuel" list="fuelOptions" maxlength="100" placeholder="Yazın veya seçin" autocomplete="off">
+                            <datalist id="fuelOptions"></datalist>
                         </label>
                         <label class="form-field">
                             <span>Vites</span>
-                            <select id="targetTransmission">
-                                <option value="">Seçiniz</option>
-                                <option>Otomatik</option>
-                                <option>Manuel</option>
-                                <option>Yarı Otomatik</option>
-                            </select>
+                            <input id="targetTransmission" list="transmissionOptions" maxlength="100" placeholder="Yazın veya seçin" autocomplete="off">
+                            <datalist id="transmissionOptions"></datalist>
                         </label>
                         <label class="form-field">
                             <span>Hasar Seviyesi</span>

@@ -101,6 +101,20 @@ class ReferenceAnalysisRequest(BaseModel):
     target: ManualVehicleInput
 
 
+class ReferenceOptionsResponse(BaseModel):
+    """Dependent values for writable but catalog-constrained form controls."""
+
+    brands: list[str] = Field(default_factory=list)
+    series: list[str] = Field(default_factory=list)
+    packages: list[str] = Field(default_factory=list)
+    years: list[int] = Field(default_factory=list)
+    fuel_types: list[str] = Field(default_factory=list)
+    transmissions: list[str] = Field(default_factory=list)
+    selected_brand: str | None = None
+    selected_series: str | None = None
+    selected_package: str | None = None
+
+
 class ListingFilterRequest(BaseModel):
     """Filters for listing search."""
     brand: str | None = None
