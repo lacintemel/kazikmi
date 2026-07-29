@@ -92,6 +92,25 @@ class MLSettings(BaseSettings):
     fair_band_base_pct: float = Field(default=10.0, description="Base ± percentage for 'fair' verdict")
 
 
+class ReferenceDataSettings(BaseSettings):
+    """Local, network-free reference-market dataset configuration."""
+
+    model_config = SettingsConfigDict(env_prefix="REFERENCE_DATA_")
+
+    enabled: bool = True
+    path: Path = Path("./data/reference_market.csv.gz")
+    min_peers: int = Field(default=3, ge=3, le=20)
+    max_peers: int = Field(default=15, ge=3, le=50)
+
+    @field_validator("max_peers")
+    @classmethod
+    def max_peers_gte_min(cls, value: int, info) -> int:
+        minimum = info.data.get("min_peers", 3)
+        if value < minimum:
+            raise ValueError("max_peers must be greater than or equal to min_peers")
+        return value
+
+
 class APISettings(BaseSettings):
     """FastAPI server configuration."""
 
@@ -146,6 +165,7 @@ class Settings(BaseSettings):
     celery: CelerySettings = CelerySettings()
     scrape: ScrapeSettings = ScrapeSettings()
     ml: MLSettings = MLSettings()
+    reference_data: ReferenceDataSettings = ReferenceDataSettings()
     api: APISettings = APISettings()
     log: LogSettings = LogSettings()
     notifications: NotificationSettings = NotificationSettings()

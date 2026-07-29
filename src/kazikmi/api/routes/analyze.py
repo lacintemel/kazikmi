@@ -16,10 +16,18 @@ from kazikmi.api.schemas import (
     ManualAnalysisRequest,
     ManualComparableInput,
     MarketContext,
+    ReferenceAnalysisRequest,
     ValuationResult,
 )
+from kazikmi.config import get_settings
 from kazikmi.db import get_session
 from kazikmi.ml.manual_valuation import ManualVehicle, valuate_manual_comparables
+from kazikmi.ml.reference_market import (
+    ReferenceMarketUnavailableError,
+    ReferenceVehicle,
+    ReferenceVehicleNotFoundError,
+    find_reference_peers,
+)
 from kazikmi.models.operations import AnalysisEvent
 from kazikmi.recommendation.segment_map import get_segment, get_segment_info
 
@@ -70,6 +78,10 @@ def _build_manual_response(
     request: ManualAnalysisRequest,
     *,
     analysis_key: str,
+    method: str = "manual_comparable_median",
+    seller_type: str = "Manuel giriş",
+    extra_explanations: list[str] | None = None,
+    confidence_cap: float | None = None,
 ) -> AnalysisResponse:
     target = request.target
     decision = valuate_manual_comparables(
@@ -95,7 +107,7 @@ def _build_manual_response(
         price=target.price,
         city=target.city,
         damage_level=target.damage_level,
-        seller_type="Manuel giriş",
+        seller_type=seller_type,
         quality_score=decision.confidence,
     )
 
@@ -124,16 +136,27 @@ def _build_manual_response(
 
     segment = get_segment(target.brand, target.model)
     segment_info = get_segment_info(segment) if segment else None
+    explanation_tr = list(decision.explanation_tr)
+    if method == "offline_reference_median":
+        explanation_tr = [
+            text.replace("manuel emsalin", "çevrimdışı emsalin") for text in explanation_tr
+        ]
+    if extra_explanations:
+        explanation_tr = [*extra_explanations, *explanation_tr]
+    confidence = decision.confidence
+    if confidence_cap is not None:
+        confidence = min(confidence, confidence_cap)
+    listing.quality_score = confidence
     valuation = ValuationResult(
         predicted_price=decision.predicted_price,
         actual_price=target.price,
         deviation_pct=decision.deviation_pct,
         verdict=decision.verdict,
-        confidence=decision.confidence,
+        confidence=confidence,
         lower_bound=decision.lower_bound,
         upper_bound=decision.upper_bound,
-        explanation_tr=list(decision.explanation_tr),
-        method="manual_comparable_median",
+        explanation_tr=explanation_tr,
+        method=method,
     )
     market_context = MarketContext(
         segment=segment,
@@ -151,22 +174,17 @@ def _build_manual_response(
     )
 
 
-@router.post("/manual-analysis", response_model=AnalysisResponse)
-async def analyze_manual_comparables(
-    request: ManualAnalysisRequest,
+async def _record_analysis(
+    response: AnalysisResponse,
     http_request: Request,
-    session: AsyncSession = Depends(get_session),
+    session: AsyncSession,
 ) -> AnalysisResponse:
-    """Analyze only the values supplied in the request; perform no remote fetch."""
-    analysis_key = f"manual-{uuid4().hex}"
-    response = _build_manual_response(request, analysis_key=analysis_key)
-
     visitor_id = http_request.headers.get("x-visitor-id")
     if visitor_id and not VISITOR_PATTERN.fullmatch(visitor_id):
         visitor_id = None
     event = AnalysisEvent(
         visitor_id=visitor_id,
-        external_id=analysis_key,
+        external_id=response.listing.external_id,
         url=response.listing.url,
         actual_price=response.valuation.actual_price,
         predicted_price=response.valuation.predicted_price,
@@ -179,6 +197,84 @@ async def analyze_manual_comparables(
     await session.flush()
     response.analysis_id = event.id
     return response
+
+
+@router.post("/manual-analysis", response_model=AnalysisResponse)
+async def analyze_manual_comparables(
+    request: ManualAnalysisRequest,
+    http_request: Request,
+    session: AsyncSession = Depends(get_session),
+) -> AnalysisResponse:
+    """Analyze only the values supplied in the request; perform no remote fetch."""
+    analysis_key = f"manual-{uuid4().hex}"
+    response = _build_manual_response(request, analysis_key=analysis_key)
+
+    return await _record_analysis(response, http_request, session)
+
+
+@router.post("/reference-analysis", response_model=AnalysisResponse)
+async def analyze_offline_reference(
+    request: ReferenceAnalysisRequest,
+    http_request: Request,
+    session: AsyncSession = Depends(get_session),
+) -> AnalysisResponse:
+    """Analyze against the imported local dataset without external access."""
+    settings = get_settings().reference_data
+    if not settings.enabled:
+        raise HTTPException(status_code=503, detail="Çevrimdışı referans analizi kapalıdır")
+    target = request.target
+    try:
+        match = find_reference_peers(
+            settings.path,
+            ReferenceVehicle(
+                brand=target.brand,
+                series=target.model,
+                package=target.package,
+                year=target.year,
+                km=target.km,
+                fuel_type=target.fuel_type,
+                transmission=target.transmission,
+                damage_level=target.damage_level,
+            ),
+            min_peers=settings.min_peers,
+            max_peers=settings.max_peers,
+        )
+    except ReferenceMarketUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ReferenceVehicleNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    comparables = [
+        ManualComparableInput(
+            title=f"{peer.title} · Referans #{peer.reference_id}",
+            price=peer.price,
+            year=peer.year,
+            km=peer.km,
+            damage_level=peer.damage_level,
+        )
+        for peer in match.peers
+    ]
+    manual_request = ManualAnalysisRequest(target=target, comparables=comparables)
+    analysis_key = f"reference-{uuid4().hex}"
+    matched_name = " ".join(
+        value
+        for value in [match.matched_brand, match.matched_series, match.matched_package]
+        if value
+    )
+    confidence_cap = min(0.82, 0.55 + 0.30 * match.source_reliability)
+    response = _build_manual_response(
+        manual_request,
+        analysis_key=analysis_key,
+        method="offline_reference_median",
+        seller_type="Çevrimdışı referans veri",
+        confidence_cap=round(confidence_cap, 2),
+        extra_explanations=[
+            f"{matched_name} için {match.pool_size} aday içinden en yakın {len(match.peers)} kayıt seçildi",
+            f"Referans dönemi {match.reference_period}; fiyatlar canlı ilan değil, 2026 tahmin verisidir",
+            f"Kullanılan filtreler: {', '.join(match.filters_used)}",
+        ],
+    )
+    return await _record_analysis(response, http_request, session)
 
 
 @router.get("/demo", response_model=AnalysisResponse)

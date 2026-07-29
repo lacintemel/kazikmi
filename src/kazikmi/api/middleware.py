@@ -24,6 +24,7 @@ class AnalysisRateLimitMiddleware(BaseHTTPMiddleware):
         if request.method != "POST" or request.url.path not in {
             "/api/v1/analyze",
             "/api/v1/manual-analysis",
+            "/api/v1/reference-analysis",
         }:
             return await call_next(request)
 

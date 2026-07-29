@@ -95,6 +95,12 @@ class ManualAnalysisRequest(BaseModel):
     comparables: list[ManualComparableInput] = Field(min_length=3, max_length=50)
 
 
+class ReferenceAnalysisRequest(BaseModel):
+    """Local MVP valuation request backed by the imported offline dataset."""
+
+    target: ManualVehicleInput
+
+
 class ListingFilterRequest(BaseModel):
     """Filters for listing search."""
     brand: str | None = None
