@@ -8,6 +8,7 @@ recommendations. Loaded from JSON data and cached in memory.
 from __future__ import annotations
 
 import json
+import unicodedata
 
 import structlog
 
@@ -18,6 +19,47 @@ logger = structlog.get_logger()
 # In-memory cache
 _segment_map: dict[str, str] = {}
 _segment_data: dict = {}
+
+SEGMENT_LABELS_TR = {
+    "sedan_economy": "Ekonomik Sedan",
+    "sedan_c": "C Segment Sedan",
+    "sedan_d": "D Segment Sedan",
+    "sedan_luxury": "Lüks Sedan",
+    "hatchback_b": "B Segment Hatchback",
+    "hatchback_c": "C Segment Hatchback",
+    "suv_subcompact": "Küçük SUV",
+    "suv_compact": "Kompakt SUV",
+    "suv_mid": "Orta Boy SUV",
+    "suv_large": "Büyük SUV",
+    "suv_luxury": "Lüks SUV",
+    "pickup": "Pickup",
+    "minivan": "Minivan / MPV",
+    "coupe_sports": "Coupe / Spor",
+    "electric": "Elektrikli",
+}
+
+UPPER_SEGMENT = {
+    "sedan_economy": "sedan_c",
+    "sedan_c": "sedan_d",
+    "sedan_d": "sedan_luxury",
+    "hatchback_b": "hatchback_c",
+    "hatchback_c": "sedan_c",
+    "suv_subcompact": "suv_compact",
+    "suv_compact": "suv_mid",
+    "suv_mid": "suv_large",
+    "suv_large": "suv_luxury",
+}
+
+
+def _normalize_vehicle_part(value: str) -> str:
+    value = value.replace("ı", "i").replace("İ", "I")
+    decomposed = unicodedata.normalize("NFKD", value)
+    ascii_like = "".join(char for char in decomposed if not unicodedata.combining(char))
+    return "".join(char for char in ascii_like.casefold() if char.isalnum())
+
+
+def _lookup_key(brand_name: str, model_name: str) -> str:
+    return f"{_normalize_vehicle_part(brand_name)}:{_normalize_vehicle_part(model_name)}"
 
 
 def _load_segment_data() -> dict:
@@ -49,7 +91,16 @@ def _build_lookup() -> dict[str, str]:
     data = _load_segment_data()
     for segment_key, segment_info in data.get("segments", {}).items():
         for model_ref in segment_info.get("models", []):
-            _segment_map[model_ref.lower()] = segment_key
+            if ":" not in model_ref:
+                continue
+            brand_name, model_name = model_ref.split(":", 1)
+            _segment_map[_lookup_key(brand_name, model_name)] = segment_key
+            normalized_model = _normalize_vehicle_part(model_name)
+            if normalized_model.endswith("serisi"):
+                short_model = normalized_model.removesuffix("serisi")
+                _segment_map[
+                    f"{_normalize_vehicle_part(brand_name)}:{short_model}"
+                ] = segment_key
 
     logger.info("segment_map.index_built", mappings=len(_segment_map))
     return _segment_map
@@ -70,7 +121,7 @@ def get_segment(brand_name: str | None, model_name: str | None) -> str | None:
         return None
 
     lookup = _build_lookup()
-    key = f"{brand_name}:{model_name}".lower()
+    key = _lookup_key(brand_name, model_name)
     return lookup.get(key)
 
 
@@ -78,6 +129,18 @@ def get_segment_info(segment_key: str) -> dict | None:
     """Get full metadata for a segment."""
     data = _load_segment_data()
     return data.get("segments", {}).get(segment_key)
+
+
+def get_segment_label(segment_key: str | None) -> str | None:
+    """Return a Turkish user-facing segment label."""
+    if not segment_key:
+        return None
+    return SEGMENT_LABELS_TR.get(segment_key, segment_key)
+
+
+def get_upper_segment(segment_key: str | None) -> str | None:
+    """Return the nearest meaningful upgrade segment, if one is defined."""
+    return UPPER_SEGMENT.get(segment_key) if segment_key else None
 
 
 def get_all_segments() -> list[dict]:

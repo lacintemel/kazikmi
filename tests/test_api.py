@@ -12,23 +12,33 @@ from kazikmi.ml.reference_market import load_reference_market
 
 
 def _write_catalog(path: Path) -> None:
-    rows = [
-        {
-            "reference_id": index,
-            "brand": "BMW",
-            "series": "3 Serisi",
-            "package": "320i Sport Line",
-            "year": 2021,
-            "km": 40_000 + index * 5_000,
-            "transmission": "Otomatik",
-            "fuel_type": "Benzin",
-            "damage_level": 0,
-            "price": 1_500_000 + index * 50_000,
-            "source_confidence": "Yüksek",
-            "reference_period": "2026-06",
-        }
-        for index in range(1, 4)
+    vehicles = [
+        ("BMW", "3 Serisi", "320i Sport Line", 2021, 45_000, 1_550_000),
+        ("Mercedes - Benz", "C", "C 200 AMG", 2022, 30_000, 1_480_000),
+        ("Audi", "A4", "A4 Sedan Dynamic", 2020, 50_000, 1_250_000),
+        ("BMW", "5 Serisi", "520i Luxury Line", 2021, 35_000, 1_750_000),
     ]
+    rows = []
+    reference_id = 1
+    for brand, series, package, year, km, price in vehicles:
+        for offset in range(3):
+            rows.append(
+                {
+                    "reference_id": reference_id,
+                    "brand": brand,
+                    "series": series,
+                    "package": package,
+                    "year": year,
+                    "km": km + offset * 1_000,
+                    "transmission": "Otomatik",
+                    "fuel_type": "Benzin",
+                    "damage_level": 0,
+                    "price": price + offset * 5_000,
+                    "source_confidence": "Yüksek",
+                    "reference_period": "2026-06",
+                }
+            )
+            reference_id += 1
     pd.DataFrame(rows).to_csv(path, index=False, compression="gzip")
 
 
@@ -126,6 +136,14 @@ def test_manual_analysis_returns_comparable_median_without_external_access(tmp_p
     assert payload["valuation"]["method"] == "manual_comparable_median"
     assert payload["market_context"]["peer_count"] == 3
     assert payload["listing"]["url"].startswith("manual://")
+    recommendation_types = {
+        item["recommendation_type"] for item in payload["cross_vehicle_alternatives"]
+    }
+    assert recommendation_types == {
+        "same_budget_better",
+        "cheaper_same_segment",
+        "upper_segment_upgrade",
+    }
     assert typo_response.status_code == 404
     assert "Yakın seçenekler: BMW" in typo_response.json()["detail"]
 
