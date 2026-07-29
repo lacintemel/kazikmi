@@ -1,4 +1,4 @@
-/** KazikMi — manual comparable MVP frontend. */
+/** KazikMi — network-free offline-reference and manual-comparable MVP frontend. */
 
 const API_BASE = '';
 const SAVED_KEY = 'kazikmi.savedAnalyses.v1';
@@ -109,6 +109,13 @@ function readTargetVehicle() {
     };
 }
 
+function validateTarget(target) {
+    if (!target.brand || !target.model || !Number.isInteger(target.year) ||
+        !Number.isInteger(target.km) || !Number.isInteger(target.price) || target.price <= 0) {
+        throw new Error('Hedef aracın marka, model, yıl, kilometre ve fiyat alanlarını doldurun.');
+    }
+}
+
 async function analyzeManual(event) {
     event.preventDefault();
     const button = document.getElementById('analyzeBtn');
@@ -117,9 +124,7 @@ async function analyzeManual(event) {
     try {
         const target = readTargetVehicle();
         const comparables = readComparableRows();
-        if (!target.brand || !target.model || !target.year || !target.price) {
-            throw new Error('Hedef aracın zorunlu alanlarını doldurun.');
-        }
+        validateTarget(target);
         if (comparables.length < 3) {
             throw new Error('Analiz için en az üç eksiksiz emsal ekleyin.');
         }
@@ -142,6 +147,33 @@ async function analyzeManual(event) {
     } finally {
         button.disabled = false;
         button.textContent = 'Emsalleri Analiz Et';
+    }
+}
+
+async function analyzeReference() {
+    const button = document.getElementById('referenceAnalyzeBtn');
+    hideError();
+    try {
+        const target = readTargetVehicle();
+        validateTarget(target);
+        button.disabled = true;
+        button.innerHTML = '<span class="spinner"></span>Yerel veri aranıyor…';
+        const response = await fetch(`${API_BASE}/api/v1/reference-analysis`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Visitor-ID': getVisitorId(),
+            },
+            body: JSON.stringify({ target }),
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(apiErrorMessage(body, response.status));
+        renderResults(body);
+    } catch (error) {
+        showError(error.message || 'Çevrimdışı analiz sırasında bir hata oluştu.');
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Hazır Veriden Analiz Et';
     }
 }
 
@@ -262,6 +294,10 @@ function renderResults(data) {
     renderMarketSummary(data.market_context || {}, data.valuation || {});
     renderDamage(listing.damage_level ?? 0);
     renderAlternatives(data.same_vehicle_alternatives || []);
+    const isOfflineReference = data.valuation?.method === 'offline_reference_median';
+    document.getElementById('valuationMethodSubtitle').textContent = isOfflineReference
+        ? '2026-06 çevrimdışı referans medyanı'
+        : 'Kendi seçtiğiniz emsallerin medyanı';
     document.getElementById('actionStatus').textContent = '';
     const section = document.getElementById('resultsSection');
     section.classList.add('visible');
@@ -276,7 +312,7 @@ function renderListingDetails(listing) {
         ['İstenen fiyat', formatPrice(listing.price)], ['Yıl', listing.year || '—'],
         ['Kilometre', listing.km !== null ? `${formatNumber(listing.km)} km` : '—'],
         ['Yakıt', listing.fuel_type || '—'], ['Vites', listing.transmission || '—'],
-        ['Şehir', listing.city || '—'], ['Giriş tipi', 'Manuel'],
+        ['Şehir', listing.city || '—'], ['Veri yöntemi', listing.seller_type || 'Manuel giriş'],
     ];
     document.getElementById('listingDetails').innerHTML = fields.map(([label, value]) => `
         <div class="detail-row"><span class="detail-label">${escapeHtml(label)}</span><span class="detail-value">${escapeHtml(value)}</span></div>
@@ -334,7 +370,7 @@ function renderAlternatives(alternatives) {
         const url = safeReferenceUrl(item.url);
         const content = `
             <div class="alt-info">
-                <div class="alt-title">${escapeHtml(item.title || 'Manuel emsal')}</div>
+                <div class="alt-title">${escapeHtml(item.title || 'Emsal araç')}</div>
                 <div class="alt-meta">${escapeHtml(`${item.year} · ${item.km !== null ? `${formatNumber(item.km)} km` : 'km yok'} · ${item.city || 'şehir yok'}`)}</div>
             </div>
             <div><div class="alt-price">${formatPrice(item.price)}</div><div class="alt-reason">${escapeHtml(item.why || '')}</div></div>`;

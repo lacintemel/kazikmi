@@ -1,0 +1,131 @@
+"""Tests for local reference-data matching and its API route."""
+
+from pathlib import Path
+
+import pandas as pd
+from fastapi.testclient import TestClient
+
+from kazikmi.api.app import app
+from kazikmi.config import get_settings
+from kazikmi.db import get_session
+from kazikmi.ml.reference_market import (
+    ReferenceVehicle,
+    find_reference_peers,
+    load_reference_market,
+)
+
+
+def _write_reference_data(path: Path) -> None:
+    rows = []
+    for index, (year, km, price, package) in enumerate(
+        [
+            (2020, 60_000, 1_300_000, "320i Sport Line"),
+            (2021, 45_000, 1_420_000, "320i Sport Line"),
+            (2022, 35_000, 1_500_000, "320i Sport Line"),
+            (2021, 80_000, 1_350_000, "320i Luxury Line"),
+            (2019, 100_000, 1_150_000, "320i Prestige"),
+        ],
+        start=1,
+    ):
+        rows.append(
+            {
+                "reference_id": index,
+                "brand": "BMW",
+                "series": "3 Serisi",
+                "package": package,
+                "year": year,
+                "km": km,
+                "transmission": "Otomatik",
+                "fuel_type": "Benzin",
+                "damage_level": 0,
+                "price": price,
+                "source_confidence": "Yüksek",
+                "reference_period": "2026-06",
+            }
+        )
+    pd.DataFrame(rows).to_csv(path, index=False, compression="gzip")
+
+
+def test_find_reference_peers_matches_turkish_names_and_narrows_package(tmp_path: Path):
+    path = tmp_path / "reference.csv.gz"
+    _write_reference_data(path)
+    load_reference_market.cache_clear()
+
+    match = find_reference_peers(
+        path,
+        ReferenceVehicle(
+            brand="bmw",
+            series="3 serisi",
+            package="320i sportline",
+            year=2021,
+            km=50_000,
+            fuel_type="Benzin",
+            transmission="Otomatik",
+        ),
+        min_peers=3,
+        max_peers=3,
+    )
+
+    assert match.matched_brand == "BMW"
+    assert match.matched_series == "3 Serisi"
+    assert match.matched_package == "320i Sport Line"
+    assert len(match.peers) == 3
+    assert match.peers[0].price == 1_420_000
+    assert match.reference_period == "2026-06"
+
+
+def test_reference_analysis_uses_only_local_imported_data(tmp_path: Path):
+    path = tmp_path / "reference.csv.gz"
+    _write_reference_data(path)
+    load_reference_market.cache_clear()
+
+    class FakeSession:
+        def add(self, event):
+            event.id = 77
+
+        async def flush(self):
+            return None
+
+    async def fake_session():
+        yield FakeSession()
+
+    settings = get_settings().reference_data
+    original_path = settings.path
+    original_min = settings.min_peers
+    original_max = settings.max_peers
+    settings.path = path
+    settings.min_peers = 3
+    settings.max_peers = 3
+    app.dependency_overrides[get_session] = fake_session
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/api/v1/reference-analysis",
+                headers={"X-Visitor-ID": "visitor_12345678"},
+                json={
+                    "target": {
+                        "brand": "BMW",
+                        "model": "3 Serisi",
+                        "package": "320i Sport Line",
+                        "year": 2021,
+                        "km": 50_000,
+                        "price": 1_400_000,
+                        "fuel_type": "Benzin",
+                        "transmission": "Otomatik",
+                    }
+                },
+            )
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+        settings.path = original_path
+        settings.min_peers = original_min
+        settings.max_peers = original_max
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["analysis_id"] == 77
+    assert payload["valuation"]["method"] == "offline_reference_median"
+    assert payload["valuation"]["confidence"] <= 0.82
+    assert payload["market_context"]["peer_count"] == 3
+    assert payload["listing"]["seller_type"] == "Çevrimdışı referans veri"
+    assert "2026-06" in " ".join(payload["valuation"]["explanation_tr"])
