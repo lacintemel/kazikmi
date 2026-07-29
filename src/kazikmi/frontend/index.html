@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="KazikMi — Elle girilen emsallerle yerel araç fiyat analizi.">
+    <meta name="description" content="KazikMi — Çevrimdışı veri veya elle girilen emsallerle yerel araç fiyat analizi.">
     <title>KazikMi — Bu Araba Kazık Mı?</title>
     <link rel="stylesheet" href="/static/css/style.css">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔍</text></svg>">
@@ -30,7 +30,7 @@
         <section class="hero manual-hero">
             <div class="container">
                 <h1>Bu Araba <span class="gradient">Kazık Mı?</span></h1>
-                <p>Hedef aracı ve benzer ilanlardan gördüğünüz fiyatları girin; şeffaf emsal medyanıyla yerel değerlendirme alın.</p>
+                <p>Hedef aracı girin; hazır çevrimdışı referans veriden veya kendi emsallerinizden şeffaf bir fiyat değerlendirmesi alın.</p>
                 <div class="privacy-note">
                     <span>🔒</span>
                     <span>Uygulama ilan sitelerine bağlanmaz. Linkler yalnızca sizin referansınız olarak saklanır.</span>
@@ -114,6 +114,15 @@
                             <small>Sunucu bu adrese istek göndermez.</small>
                         </label>
                     </div>
+                    <div class="reference-action">
+                        <div>
+                            <strong>Hazır veriyle hızlı analiz</strong>
+                            <span>47.279 güvenli kayıt · 2026-06 tahmin dönemi · canlı piyasa verisi değildir</span>
+                        </div>
+                        <button id="referenceAnalyzeBtn" class="search-btn" type="button" onclick="analyzeReference()">
+                            Hazır Veriden Analiz Et
+                        </button>
+                    </div>
                 </div>
 
                 <div class="card input-card comparables-card">
@@ -121,8 +130,8 @@
                         <div class="header-copy">
                             <div class="card-icon" style="background: rgba(139, 92, 246, 0.1); color: #a78bfa;">📊</div>
                             <div>
-                                <div class="card-title">2. Benzer Emsaller</div>
-                                <div class="card-subtitle">Aynı marka/modelden en az 3, tercihen 5–10 ilan ekleyin</div>
+                                <div class="card-title">2. Kendi Emsalleriniz (alternatif)</div>
+                                <div class="card-subtitle">Güncel ilanları kendiniz seçmek isterseniz en az 3, tercihen 5–10 emsal ekleyin</div>
                             </div>
                         </div>
                         <div class="toolbar">
@@ -186,7 +195,7 @@
                         <div class="card-icon" style="background: var(--accent-glow); color: var(--accent);">📊</div>
                         <div>
                             <div class="card-title">Fiyat Değerlendirmesi</div>
-                            <div class="card-subtitle">Manuel emsal medyanı</div>
+                            <div class="card-subtitle" id="valuationMethodSubtitle">Emsal medyanı</div>
                         </div>
                     </div>
                     <div class="price-big" id="verdictPrice">—</div>
@@ -269,7 +278,7 @@
     </main>
 
     <footer class="footer">
-        <div class="container"><p>KazikMi v0.1.0 — Yerel ve manuel emsal analizi</p></div>
+        <div class="container"><p>KazikMi v0.1.0 — Çevrimdışı ve manuel emsal analizi</p></div>
     </footer>
     <script src="/static/js/app.js"></script>
 </body>

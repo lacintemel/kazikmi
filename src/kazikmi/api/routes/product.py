@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kazikmi.api.schemas import FeedbackRequest, PriceAlertRequest, PriceAlertResponse
+from kazikmi.config import get_settings
 from kazikmi.db import get_session
 from kazikmi.models.operations import AnalysisEvent, AnalysisFeedback, PriceAlert
 from kazikmi.security import UnsafeUrlError, validate_marketplace_url
@@ -30,8 +31,12 @@ def _validate_visitor_id(visitor_id: str) -> str:
 @router.get("/capabilities")
 async def get_capabilities() -> dict[str, bool]:
     """Expose optional product features that are configured for this instance."""
+    reference_settings = get_settings().reference_data
     return {
         "manual_analysis": True,
+        "offline_reference_analysis": (
+            reference_settings.enabled and reference_settings.path.is_file()
+        ),
         "automated_marketplace_access": False,
         "price_alerts": False,
     }

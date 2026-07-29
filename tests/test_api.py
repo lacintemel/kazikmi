@@ -81,6 +81,7 @@ def test_manual_analysis_returns_comparable_median_without_external_access():
 def test_openapi_contains_product_and_admin_routes():
     paths = app.openapi()["paths"]
     assert "/api/v1/manual-analysis" in paths
+    assert "/api/v1/reference-analysis" in paths
     assert "/api/v1/capabilities" in paths
     assert "/api/v1/alerts" in paths
     assert "/api/v1/feedback" in paths
@@ -101,9 +102,9 @@ def test_price_alerts_are_disabled_without_smtp_configuration():
         )
 
     assert capabilities.status_code == 200
-    assert capabilities.json() == {
-        "manual_analysis": True,
-        "automated_marketplace_access": False,
-        "price_alerts": False,
-    }
+    payload = capabilities.json()
+    assert payload["manual_analysis"] is True
+    assert isinstance(payload["offline_reference_analysis"], bool)
+    assert payload["automated_marketplace_access"] is False
+    assert payload["price_alerts"] is False
     assert create_alert.status_code == 503
