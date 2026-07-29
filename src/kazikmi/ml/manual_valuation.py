@@ -7,6 +7,18 @@ from math import floor
 from statistics import median
 from typing import Literal
 
+DAMAGE_PRICE_FACTORS = {
+    0: 1.0,
+    1: 0.98,
+    2: 0.965,
+    3: 0.94,
+    4: 0.90,
+}
+SUSPICIOUS_LOW_PRICE_RATIO = 0.70
+
+Verdict = Literal["suspicious_low", "underpriced", "fair", "overpriced"]
+RiskLevel = Literal["normal", "caution", "high"]
+
 
 @dataclass(frozen=True)
 class ManualVehicle:
@@ -26,8 +38,13 @@ class ManualValuation:
     lower_bound: int
     upper_bound: int
     deviation_pct: float
-    verdict: Literal["underpriced", "fair", "overpriced"]
+    verdict: Verdict
     confidence: float
+    undamaged_predicted_price: int
+    damage_adjustment_pct: float
+    suspicious_price_threshold: int
+    risk_level: RiskLevel
+    risk_flags: tuple[str, ...]
     accepted_indexes: tuple[int, ...]
     rejected_indexes: tuple[int, ...]
     explanation_tr: tuple[str, ...]
@@ -45,6 +62,17 @@ def _percentile(values: list[int], fraction: float) -> float:
     return ordered[lower] * (1 - weight) + ordered[upper] * weight
 
 
+def damage_price_factor(level: int) -> float:
+    """Return the coarse local-market factor for the selected damage level."""
+    return DAMAGE_PRICE_FACTORS.get(max(0, min(4, level)), DAMAGE_PRICE_FACTORS[4])
+
+
+def _adjust_price_for_target_damage(price: int, source_level: int, target_level: int) -> int:
+    undamaged_equivalent = price / damage_price_factor(source_level)
+    adjusted = undamaged_equivalent * damage_price_factor(target_level)
+    return max(1_000, int(round(adjusted / 1_000) * 1_000))
+
+
 def valuate_manual_comparables(
     target: ManualVehicle,
     comparables: list[ManualVehicle],
@@ -53,7 +81,10 @@ def valuate_manual_comparables(
     if len(comparables) < 3:
         raise ValueError("En az üç emsal gereklidir")
 
-    all_prices = [item.price for item in comparables]
+    all_prices = [
+        _adjust_price_for_target_damage(item.price, item.damage_level, target.damage_level)
+        for item in comparables
+    ]
     accepted_indexes = list(range(len(comparables)))
 
     # Tukey fences remove only obvious price outliers. If filtering would leave
@@ -68,7 +99,7 @@ def valuate_manual_comparables(
             filtered = [
                 index
                 for index, item in enumerate(comparables)
-                if low_fence <= item.price <= high_fence
+                if low_fence <= all_prices[index] <= high_fence
             ]
             if len(filtered) >= 3:
                 accepted_indexes = filtered
@@ -77,8 +108,17 @@ def valuate_manual_comparables(
     rejected_indexes = tuple(
         index for index in range(len(comparables)) if index not in accepted_indexes
     )
-    prices = [item.price for item in accepted]
+    prices = [all_prices[index] for index in accepted_indexes]
     predicted_price = round(median(prices))
+    undamaged_prices = [
+        _adjust_price_for_target_damage(
+            comparables[index].price,
+            comparables[index].damage_level,
+            0,
+        )
+        for index in accepted_indexes
+    ]
+    undamaged_predicted_price = round(median(undamaged_prices))
     q1 = round(_percentile(prices, 0.25))
     q3 = round(_percentile(prices, 0.75))
 
@@ -91,8 +131,11 @@ def valuate_manual_comparables(
         (target.price - predicted_price) / predicted_price * 100,
         1,
     )
-    verdict: Literal["underpriced", "fair", "overpriced"]
-    if target.price < lower_bound:
+    suspicious_price_threshold = round(predicted_price * SUSPICIOUS_LOW_PRICE_RATIO)
+    verdict: Verdict
+    if target.price < suspicious_price_threshold:
+        verdict = "suspicious_low"
+    elif target.price < lower_bound:
         verdict = "underpriced"
     elif target.price > upper_bound:
         verdict = "overpriced"
@@ -128,17 +171,51 @@ def valuate_manual_comparables(
         2,
     )
 
+    damage_adjustment_pct = round((damage_price_factor(target.damage_level) - 1) * 100, 1)
     explanation = [
         f"{len(accepted)} manuel emsalin medyanı kullanıldı",
         f"Emsal fiyat aralığı {lower_bound:,}–{upper_bound:,} TL",
         "Harici bir siteye otomatik ağ isteği yapılmadı",
     ]
+    if target.damage_level > 0:
+        explanation.append(
+            "Hasar seviyesine göre yerel kontrollü emsallerden türetilen "
+            f"yaklaşık %{abs(damage_adjustment_pct):.1f} değer düzeltmesi uygulandı"
+        )
+        explanation.append(
+            "Parça, şasi ve onarım niteliği bilinmediği için hasar düzeltmesi yaklaşık değerdir"
+        )
     if rejected_indexes:
         explanation.append(
             f"{len(rejected_indexes)} belirgin fiyat aykırısı hesaplamadan çıkarıldı"
         )
     if len(accepted) < 5:
         explanation.append("Daha güvenilir sonuç için en az 5 benzer emsal ekleyin")
+
+    risk_flags: list[str] = []
+    risk_level: RiskLevel = "normal"
+    if verdict == "suspicious_low":
+        risk_level = "high"
+        difference_pct = abs(deviation_pct)
+        risk_flags.extend(
+            [
+                f"İlan fiyatı hasara göre ayarlanmış adil değerin %{difference_pct:.1f} altında; bu fark normal pazarlık sınırını aşıyor.",
+                "İlan açıklamasında ağır hasar, çekme/hurda kaydı, değişen parçalar ve fiyatın kapora/peşinat olup olmadığını ayrıntılı kontrol edin.",
+                "Satıcı kimliği, ruhsat sahibi ve EİDS ilan yetkisini doğrulamadan işlem yapmayın.",
+                "Aracı görmeden veya bağımsız ekspertiz yaptırmadan kapora ya da doğrudan IBAN ödemesi yapmayın.",
+            ]
+        )
+    elif verdict == "underpriced":
+        risk_level = "caution"
+        risk_flags.append(
+            "Fiyat adil aralığın altında; fırsat olabilir ancak ilan açıklaması, hasar kaydı ve satıcı yetkisi doğrulanmalıdır."
+        )
+    if target.damage_level >= 3 and risk_level == "normal":
+        risk_level = "caution"
+    if target.damage_level >= 3:
+        risk_flags.append(
+            "Orta/ağır hasarda şasi, kritik parçalar ve onarım kalitesi fiyatı bu yaklaşık düzeltmeden daha fazla etkileyebilir."
+        )
 
     return ManualValuation(
         predicted_price=predicted_price,
@@ -147,6 +224,11 @@ def valuate_manual_comparables(
         deviation_pct=deviation_pct,
         verdict=verdict,
         confidence=confidence,
+        undamaged_predicted_price=undamaged_predicted_price,
+        damage_adjustment_pct=damage_adjustment_pct,
+        suspicious_price_threshold=suspicious_price_threshold,
+        risk_level=risk_level,
+        risk_flags=tuple(risk_flags),
         accepted_indexes=tuple(accepted_indexes),
         rejected_indexes=rejected_indexes,
         explanation_tr=tuple(explanation),

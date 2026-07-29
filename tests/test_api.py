@@ -51,6 +51,7 @@ def test_demo_returns_complete_analysis_contract():
     assert payload["listing"]["external_id"] == "demo-1234567890"
     assert payload["valuation"]["predicted_price"] > 0
     assert payload["valuation"]["verdict"] in {
+        "suspicious_low",
         "underpriced",
         "fair",
         "overpriced",
