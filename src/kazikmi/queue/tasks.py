@@ -42,6 +42,11 @@ def crawl_segment(self, filters: dict | None = None, max_pages: int = 50):
     This is the entry point: a scheduled task calls crawl_segment()
     which discovers URLs and creates scrape_listing() tasks.
     """
+    from kazikmi.config import get_settings
+
+    if not get_settings().scrape.automated_access_enabled:
+        return {"status": "disabled", "reason": "manual_mvp"}
+
     async def _crawl():
         from datetime import datetime
 
@@ -110,8 +115,12 @@ def scrape_listing(self, url: str, pipeline_run_id: int | None = None):
 
     Fetches HTML → parses → validates → sends to process_listing.
     """
+    from kazikmi.config import get_settings
     from kazikmi.ingestion.parser import ListingParser, ParsingError
     from kazikmi.ingestion.scraper import BlockedError, Scraper
+
+    if not get_settings().scrape.automated_access_enabled:
+        return {"status": "disabled", "reason": "manual_mvp"}
 
     async def _scrape():
         scraper = Scraper()
@@ -324,6 +333,11 @@ def train_valuation_model(
 )
 def check_price_alerts(limit: int = 100):
     """Refresh active alerts and deliver thresholds through configured SMTP."""
+
+    from kazikmi.config import get_settings
+
+    if not get_settings().scrape.automated_access_enabled:
+        return {"status": "disabled", "reason": "manual_mvp"}
 
     async def _check():
 
