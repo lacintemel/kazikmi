@@ -2323,9 +2323,13 @@ body {
 
 .condition-workbench {
     display: grid;
-    grid-template-columns: 200px minmax(300px, 1fr) 235px;
+    grid-template-areas:
+        "palette palette"
+        "car summary";
+    grid-template-columns: 310px minmax(0, 1fr);
     align-items: stretch;
-    min-height: 590px;
+    max-width: 760px;
+    min-height: 0;
     overflow: hidden;
     background: #f8f3e8;
     border: 1.5px solid var(--ink);
@@ -2333,13 +2337,18 @@ body {
 }
 
 .condition-palette {
-    padding: 22px 18px;
+    grid-area: palette;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 13px;
     background: #ede8de;
-    border-right: 1px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
 }
 
 .condition-palette > p {
-    margin: 0 0 12px;
+    grid-column: 1 / -1;
+    margin: 0 0 2px;
     color: var(--muted);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 9px;
@@ -2350,12 +2359,12 @@ body {
 
 .condition-tool {
     width: 100%;
-    min-height: 62px;
+    min-height: 48px;
     display: flex;
     align-items: center;
     gap: 11px;
     padding: 9px 10px;
-    margin-bottom: 8px;
+    margin: 0;
     color: var(--ink-soft);
     background: rgba(255, 255, 255, .55);
     border: 1px solid transparent;
@@ -2406,10 +2415,12 @@ body {
 
 .car-stage {
     position: relative;
+    grid-area: car;
     min-width: 0;
+    min-height: 370px;
     display: grid;
     place-items: center;
-    padding: 34px 18px;
+    padding: 31px 22px;
     background-color: #f8f3e8;
     background-image: radial-gradient(rgba(29, 37, 43, .15) .8px, transparent .8px);
     background-size: 17px 17px;
@@ -2437,19 +2448,21 @@ body {
 }
 
 .car-condition-map {
-    width: min(100%, 365px);
+    width: min(100%, 235px);
     height: auto;
     overflow: visible;
 }
 
-.car-shell {
-    fill: #dedbd2;
-    stroke: var(--ink);
-    stroke-width: 4;
+.car-underlay path {
+    fill: #e9e5dc;
+    stroke: #c8c4ba;
+    stroke-width: 2;
 }
 
-.car-wheels rect {
-    fill: var(--ink);
+.car-underlay circle {
+    fill: #c5c5c1;
+    stroke: #f8f3e8;
+    stroke-width: 5;
 }
 
 .car-glass {
@@ -2460,7 +2473,7 @@ body {
 
 .car-panel {
     stroke: #fffdf8;
-    stroke-width: 4;
+    stroke-width: 3;
     cursor: pointer;
     transition: filter .14s ease, stroke .14s ease, transform .14s ease;
     transform-box: fill-box;
@@ -2485,7 +2498,14 @@ body {
     stroke-width: 7;
 }
 
+.car-panel.selected {
+    filter: drop-shadow(0 0 3px rgba(29, 37, 43, .45));
+    stroke: var(--ink);
+    stroke-width: 5;
+}
+
 .condition-summary {
+    grid-area: summary;
     display: flex;
     flex-direction: column;
     padding: 22px 18px;
@@ -2743,35 +2763,30 @@ body {
 
 @media (max-width: 1040px) {
     .condition-workbench {
-        grid-template-columns: 185px 1fr;
+        grid-template-columns: 290px minmax(0, 1fr);
     }
 
     .condition-summary {
-        grid-column: 1 / -1;
-        display: grid;
-        grid-template-columns: 1fr 1.5fr 1fr;
-        align-items: center;
-        gap: 18px;
-        border-top: 1px solid var(--ink);
-        border-left: 0;
+        display: flex;
+        border-top: 0;
+        border-left: 1px solid var(--ink);
     }
 
     .condition-summary > strong {
-        min-height: 0;
+        min-height: 42px;
     }
 
     .condition-counts {
-        margin: 0;
-        border-top: 0;
+        margin-top: 20px;
+        border-top: 1px solid var(--ink);
     }
 
     .condition-impact-preview {
-        margin-top: 0;
+        margin-top: auto;
     }
 
     .condition-reset {
-        grid-column: 1 / -1;
-        margin-top: 0;
+        margin-top: 14px;
     }
 }
 
@@ -2829,6 +2844,7 @@ body {
 
     .condition-workbench {
         display: block;
+        max-width: 520px;
         min-height: 0;
     }
 
@@ -2862,18 +2878,19 @@ body {
     }
 
     .car-stage {
-        min-height: 520px;
-        padding: 42px 10px;
+        min-height: 350px;
+        padding: 35px 10px;
     }
 
     .car-condition-map {
-        width: min(100%, 310px);
+        width: min(100%, 215px);
     }
 
     .condition-summary {
         display: flex;
         padding: 17px;
         border-top: 1px solid var(--ink);
+        border-left: 0;
     }
 
     .condition-counts {

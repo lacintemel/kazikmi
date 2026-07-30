@@ -57,7 +57,8 @@ const BODY_STATE_PENALTIES = {
 const BODY_STATE_LABELS = {
     original: 'Orijinal', local_painted: 'Lokal boyalı', painted: 'Boyalı', replaced: 'Değişen',
 };
-let activeConditionTool = 'painted';
+let activeConditionTool = null;
+let selectedBodyPanel = null;
 
 document.addEventListener('DOMContentLoaded', () => {
     initializeComboboxes();
@@ -86,14 +87,20 @@ function populateCitySelect(select, selectedValue = '') {
 function initializeConditionSelector() {
     document.querySelectorAll('[data-condition-tool]').forEach(button => {
         button.addEventListener('click', () => {
+            if (!selectedBodyPanel) {
+                document.getElementById('selectedPanelName').textContent =
+                    'Önce araçtan bir parça seçin';
+                return;
+            }
             activeConditionTool = button.dataset.conditionTool;
             document.querySelectorAll('[data-condition-tool]').forEach(item => {
                 item.classList.toggle('active', item === button);
             });
+            setPanelCondition(selectedBodyPanel, activeConditionTool);
         });
     });
     document.querySelectorAll('.car-panel').forEach(panel => {
-        const applySelection = () => setPanelCondition(panel, activeConditionTool);
+        const applySelection = () => selectBodyPanel(panel);
         panel.addEventListener('click', applySelection);
         panel.addEventListener('keydown', event => {
             if (event.key === 'Enter' || event.key === ' ') {
@@ -107,6 +114,20 @@ function initializeConditionSelector() {
     });
     document.getElementById('resetConditionButton').addEventListener('click', resetBodyCondition);
     updateConditionSummary();
+}
+
+function selectBodyPanel(panel) {
+    selectedBodyPanel = panel;
+    document.querySelectorAll('.car-panel').forEach(item => {
+        item.classList.toggle('selected', item === panel);
+    });
+    const state = panel.dataset.state || 'original';
+    activeConditionTool = state;
+    document.querySelectorAll('[data-condition-tool]').forEach(item => {
+        item.classList.toggle('active', item.dataset.conditionTool === state);
+    });
+    document.getElementById('selectedPanelName').textContent =
+        `${panel.dataset.panelLabel} · ${BODY_STATE_LABELS[state]}`;
 }
 
 function setPanelCondition(panel, state) {
@@ -123,6 +144,10 @@ function resetBodyCondition() {
         panel.dataset.state = 'original';
         panel.setAttribute('aria-label', `${panel.dataset.panelLabel}: Orijinal`);
     });
+    selectedBodyPanel = null;
+    activeConditionTool = null;
+    document.querySelectorAll('.car-panel').forEach(panel => panel.classList.remove('selected'));
+    document.querySelectorAll('[data-condition-tool]').forEach(item => item.classList.remove('active'));
     document.getElementById('selectedPanelName').textContent = 'Tüm parçalar orijinal';
     updateConditionSummary();
 }

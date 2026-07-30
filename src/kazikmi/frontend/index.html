@@ -6,7 +6,7 @@
     <meta name="description" content="Kazık mı? — Araç ilan fiyatını kilometre, hasar ve emsal verileriyle bağımsız olarak değerlendirin.">
     <meta name="theme-color" content="#f4efe3">
     <title>Kazık mı? — Bağımsız Araç Fiyat Analizi</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/style.css?v=20260731-2">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2218%22 fill=%22%231d252b%22/><circle cx=%2278%22 cy=%2222%22 r=%2210%22 fill=%22%23f25f3a%22/><text x=%2248%22 y=%2268%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22 font-size=%2254%22 font-weight=%22700%22>K</text></svg>">
 </head>
 <body>
@@ -158,7 +158,7 @@
                             <div>
                                 <span class="condition-number">KONDİSYON / 01</span>
                                 <h3 id="conditionTitle">Kaporta durumunu araç üzerinde işaretleyin</h3>
-                                <p>Önce durum rengini, ardından araçtaki parçayı seçin. Her seçim tahmini fiyat aralığına yansır.</p>
+                                <p>Parçaya dokunup durum rengini seçin. Her parça ayrı kaydedilir ve tahmini fiyat aralığına yansır.</p>
                             </div>
                             <fieldset class="heavy-damage-field">
                                 <legend>Ağır hasar kaydı</legend>
@@ -176,7 +176,7 @@
                                 <button type="button" class="condition-tool" data-condition-tool="local_painted">
                                     <i class="state-local"></i><span><strong>Lokal boyalı</strong><small>Bölgesel boya</small></span>
                                 </button>
-                                <button type="button" class="condition-tool active" data-condition-tool="painted">
+                                <button type="button" class="condition-tool" data-condition-tool="painted">
                                     <i class="state-painted"></i><span><strong>Boyalı</strong><small>Parça boyalı</small></span>
                                 </button>
                                 <button type="button" class="condition-tool" data-condition-tool="replaced">
@@ -186,29 +186,30 @@
 
                             <div class="car-stage">
                                 <span class="car-direction">ÖN</span>
-                                <svg class="car-condition-map" viewBox="0 0 440 680" role="group" aria-label="Tıklanabilir araç kaporta şeması">
-                                    <path class="car-shell" d="M118 82 Q145 48 220 45 Q295 48 322 82 L368 166 L378 510 Q354 608 300 638 L140 638 Q86 608 62 510 L72 166 Z"/>
-                                    <g class="car-wheels" aria-hidden="true">
-                                        <rect x="39" y="150" width="30" height="100" rx="13"/><rect x="371" y="150" width="30" height="100" rx="13"/>
-                                        <rect x="39" y="440" width="30" height="100" rx="13"/><rect x="371" y="440" width="30" height="100" rx="13"/>
+                                <svg class="car-condition-map" viewBox="0 0 360 520" role="group" aria-label="Tıklanabilir araç kaporta şeması">
+                                    <g class="car-underlay" aria-hidden="true">
+                                        <path d="M121 55 Q180 34 239 55 L260 166 L249 367 Q236 438 180 470 Q124 438 111 367 L100 166 Z"/>
+                                        <circle cx="52" cy="141" r="19"/><circle cx="308" cy="141" r="19"/>
+                                        <circle cx="52" cy="380" r="19"/><circle cx="308" cy="380" r="19"/>
                                     </g>
-                                    <rect class="car-panel" data-panel="front_bumper" data-panel-label="Ön tampon" data-state="original" tabindex="0" role="button" aria-label="Ön tampon: Orijinal" x="135" y="52" width="170" height="38" rx="15"><title>Ön tampon</title></rect>
-                                    <path class="car-panel" data-panel="hood" data-panel-label="Kaput" data-state="original" tabindex="0" role="button" aria-label="Kaput: Orijinal" d="M139 101 Q220 80 301 101 L320 213 Q220 188 120 213 Z"><title>Kaput</title></path>
-                                    <path class="car-glass" d="M122 222 Q220 194 318 222 L298 278 Q220 260 142 278 Z"/>
-                                    <path class="car-panel" data-panel="roof" data-panel-label="Tavan" data-state="original" tabindex="0" role="button" aria-label="Tavan: Orijinal" d="M143 287 Q220 267 297 287 L299 415 Q220 433 141 415 Z"><title>Tavan</title></path>
-                                    <path class="car-glass" d="M142 425 Q220 443 298 425 L315 475 Q220 502 125 475 Z"/>
-                                    <path class="car-panel" data-panel="trunk" data-panel-label="Bagaj kapağı" data-state="original" tabindex="0" role="button" aria-label="Bagaj kapağı: Orijinal" d="M124 485 Q220 513 316 485 L302 570 Q220 594 138 570 Z"><title>Bagaj kapağı</title></path>
-                                    <rect class="car-panel" data-panel="rear_bumper" data-panel-label="Arka tampon" data-state="original" tabindex="0" role="button" aria-label="Arka tampon: Orijinal" x="137" y="579" width="166" height="38" rx="14"><title>Arka tampon</title></rect>
 
-                                    <path class="car-panel" data-panel="left_front_fender" data-panel-label="Sol ön çamurluk" data-state="original" tabindex="0" role="button" aria-label="Sol ön çamurluk: Orijinal" d="M79 151 Q93 112 126 94 L112 220 L72 231 Z"><title>Sol ön çamurluk</title></path>
-                                    <path class="car-panel" data-panel="left_front_door" data-panel-label="Sol ön kapı" data-state="original" tabindex="0" role="button" aria-label="Sol ön kapı: Orijinal" d="M71 242 L111 231 L126 334 L69 334 Z"><title>Sol ön kapı</title></path>
-                                    <path class="car-panel" data-panel="left_rear_door" data-panel-label="Sol arka kapı" data-state="original" tabindex="0" role="button" aria-label="Sol arka kapı: Orijinal" d="M69 345 L126 345 L112 450 L72 439 Z"><title>Sol arka kapı</title></path>
-                                    <path class="car-panel" data-panel="left_rear_fender" data-panel-label="Sol arka çamurluk" data-state="original" tabindex="0" role="button" aria-label="Sol arka çamurluk: Orijinal" d="M72 450 L112 461 L128 580 Q94 560 79 520 Z"><title>Sol arka çamurluk</title></path>
+                                    <rect class="car-panel" fill="#d3d0c8" data-panel="front_bumper" data-panel-label="Ön tampon" data-state="original" tabindex="0" role="button" aria-label="Ön tampon: Orijinal" x="124" y="20" width="112" height="30" rx="9"><title>Ön tampon</title></rect>
+                                    <path class="car-panel" fill="#d3d0c8" data-panel="hood" data-panel-label="Kaput" data-state="original" tabindex="0" role="button" aria-label="Kaput: Orijinal" d="M126 62 Q180 45 234 62 L246 150 Q180 132 114 150 Z"><title>Kaput</title></path>
+                                    <path class="car-glass" d="M115 157 Q180 139 245 157 L231 207 Q180 192 129 207 Z"/>
+                                    <path class="car-panel" fill="#d3d0c8" data-panel="roof" data-panel-label="Tavan" data-state="original" tabindex="0" role="button" aria-label="Tavan: Orijinal" d="M130 214 Q180 199 230 214 L231 307 Q180 322 129 307 Z"><title>Tavan</title></path>
+                                    <path class="car-glass" d="M129 314 Q180 329 231 314 L244 354 Q180 373 116 354 Z"/>
+                                    <path class="car-panel" fill="#d3d0c8" data-panel="trunk" data-panel-label="Bagaj kapağı" data-state="original" tabindex="0" role="button" aria-label="Bagaj kapağı: Orijinal" d="M115 361 Q180 380 245 361 L235 431 Q180 449 125 431 Z"><title>Bagaj kapağı</title></path>
+                                    <rect class="car-panel" fill="#d3d0c8" data-panel="rear_bumper" data-panel-label="Arka tampon" data-state="original" tabindex="0" role="button" aria-label="Arka tampon: Orijinal" x="124" y="441" width="112" height="30" rx="9"><title>Arka tampon</title></rect>
 
-                                    <path class="car-panel" data-panel="right_front_fender" data-panel-label="Sağ ön çamurluk" data-state="original" tabindex="0" role="button" aria-label="Sağ ön çamurluk: Orijinal" d="M361 151 Q347 112 314 94 L328 220 L368 231 Z"><title>Sağ ön çamurluk</title></path>
-                                    <path class="car-panel" data-panel="right_front_door" data-panel-label="Sağ ön kapı" data-state="original" tabindex="0" role="button" aria-label="Sağ ön kapı: Orijinal" d="M369 242 L329 231 L314 334 L371 334 Z"><title>Sağ ön kapı</title></path>
-                                    <path class="car-panel" data-panel="right_rear_door" data-panel-label="Sağ arka kapı" data-state="original" tabindex="0" role="button" aria-label="Sağ arka kapı: Orijinal" d="M371 345 L314 345 L328 450 L368 439 Z"><title>Sağ arka kapı</title></path>
-                                    <path class="car-panel" data-panel="right_rear_fender" data-panel-label="Sağ arka çamurluk" data-state="original" tabindex="0" role="button" aria-label="Sağ arka çamurluk: Orijinal" d="M368 450 L328 461 L312 580 Q346 560 361 520 Z"><title>Sağ arka çamurluk</title></path>
+                                    <path class="car-panel" fill="#d3d0c8" data-panel="left_front_fender" data-panel-label="Sol ön çamurluk" data-state="original" tabindex="0" role="button" aria-label="Sol ön çamurluk: Orijinal" d="M71 81 Q86 61 110 54 L104 149 L69 158 L60 121 Z"><title>Sol ön çamurluk</title></path>
+                                    <path class="car-panel" fill="#d3d0c8" data-panel="left_front_door" data-panel-label="Sol ön kapı" data-state="original" tabindex="0" role="button" aria-label="Sol ön kapı: Orijinal" d="M68 166 L104 157 L112 254 L66 254 Z"><title>Sol ön kapı</title></path>
+                                    <path class="car-panel" fill="#d3d0c8" data-panel="left_rear_door" data-panel-label="Sol arka kapı" data-state="original" tabindex="0" role="button" aria-label="Sol arka kapı: Orijinal" d="M66 262 L112 262 L104 357 L68 348 Z"><title>Sol arka kapı</title></path>
+                                    <path class="car-panel" fill="#d3d0c8" data-panel="left_rear_fender" data-panel-label="Sol arka çamurluk" data-state="original" tabindex="0" role="button" aria-label="Sol arka çamurluk: Orijinal" d="M68 356 L104 365 L111 449 Q86 442 71 421 L60 382 Z"><title>Sol arka çamurluk</title></path>
+
+                                    <path class="car-panel" fill="#d3d0c8" data-panel="right_front_fender" data-panel-label="Sağ ön çamurluk" data-state="original" tabindex="0" role="button" aria-label="Sağ ön çamurluk: Orijinal" d="M289 81 Q274 61 250 54 L256 149 L291 158 L300 121 Z"><title>Sağ ön çamurluk</title></path>
+                                    <path class="car-panel" fill="#d3d0c8" data-panel="right_front_door" data-panel-label="Sağ ön kapı" data-state="original" tabindex="0" role="button" aria-label="Sağ ön kapı: Orijinal" d="M292 166 L256 157 L248 254 L294 254 Z"><title>Sağ ön kapı</title></path>
+                                    <path class="car-panel" fill="#d3d0c8" data-panel="right_rear_door" data-panel-label="Sağ arka kapı" data-state="original" tabindex="0" role="button" aria-label="Sağ arka kapı: Orijinal" d="M294 262 L248 262 L256 357 L292 348 Z"><title>Sağ arka kapı</title></path>
+                                    <path class="car-panel" fill="#d3d0c8" data-panel="right_rear_fender" data-panel-label="Sağ arka çamurluk" data-state="original" tabindex="0" role="button" aria-label="Sağ arka çamurluk: Orijinal" d="M292 356 L256 365 L249 449 Q274 442 289 421 L300 382 Z"><title>Sağ arka çamurluk</title></path>
                                 </svg>
                                 <span class="car-direction car-direction-rear">ARKA</span>
                             </div>
@@ -447,6 +448,6 @@
             <p>Sonuçlar bilgilendirme amaçlıdır; ekspertiz yerine geçmez.</p>
         </div>
     </footer>
-    <script src="/static/js/app.js"></script>
+    <script src="/static/js/app.js?v=20260731-2"></script>
 </body>
 </html>
