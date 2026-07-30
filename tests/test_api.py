@@ -120,9 +120,26 @@ def test_manual_analysis_returns_comparable_median_without_external_access(tmp_p
                         "price": 1_500_000,
                     },
                     "comparables": [
+                        {"price": 1_550_000, "year": 2021, "km": 50_000},
+                        {"price": 1_600_000, "year": 2021, "km": 50_000},
+                        {"price": 1_650_000, "year": 2021, "km": 50_000},
+                    ],
+                },
+            )
+            missing_km_response = client.post(
+                "/api/v1/manual-analysis",
+                json={
+                    "target": {
+                        "brand": "BMW",
+                        "model": "3 Serisi",
+                        "year": 2021,
+                        "km": 45_000,
+                        "price": 1_500_000,
+                    },
+                    "comparables": [
                         {"price": 1_550_000, "year": 2021},
-                        {"price": 1_600_000, "year": 2021},
-                        {"price": 1_650_000, "year": 2021},
+                        {"price": 1_600_000, "year": 2021, "km": 50_000},
+                        {"price": 1_650_000, "year": 2021, "km": 50_000},
                     ],
                 },
             )
@@ -133,7 +150,8 @@ def test_manual_analysis_returns_comparable_median_without_external_access(tmp_p
     assert response.status_code == 200
     payload = response.json()
     assert payload["analysis_id"] == 42
-    assert payload["valuation"]["predicted_price"] == 1_600_000
+    assert 1_590_000 <= payload["valuation"]["predicted_price"] <= 1_600_000
+    assert payload["valuation"]["km_adjustment_pct_per_10k"] == -0.75
     assert payload["valuation"]["method"] == "manual_comparable_median"
     assert payload["market_context"]["peer_count"] == 3
     assert payload["listing"]["url"].startswith("manual://")
@@ -147,6 +165,7 @@ def test_manual_analysis_returns_comparable_median_without_external_access(tmp_p
     }
     assert typo_response.status_code == 404
     assert "Yakın seçenekler: BMW" in typo_response.json()["detail"]
+    assert missing_km_response.status_code == 422
 
 
 def test_openapi_contains_product_and_admin_routes():

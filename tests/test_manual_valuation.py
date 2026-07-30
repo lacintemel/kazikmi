@@ -9,8 +9,17 @@ def _vehicle(
     year: int = 2021,
     km: int = 50_000,
     damage_level: int = 0,
+    heavy_damage: bool = False,
+    body_condition: dict[str, str] | None = None,
 ) -> ManualVehicle:
-    return ManualVehicle(price=price, year=year, km=km, damage_level=damage_level)
+    return ManualVehicle(
+        price=price,
+        year=year,
+        km=km,
+        damage_level=damage_level,
+        heavy_damage=heavy_damage,
+        body_condition=body_condition,
+    )
 
 
 def test_manual_valuation_uses_peer_median_and_not_target_price():
@@ -93,3 +102,50 @@ def test_damage_level_reduces_fair_value_and_changes_the_verdict():
     assert heavily_damaged.predicted_price == 1_350_000
     assert heavily_damaged.damage_adjustment_pct == -10.0
     assert heavily_damaged.verdict == "fair"
+
+
+def test_manual_comparable_prices_are_normalized_to_target_mileage():
+    comparables = [
+        _vehicle(1_000_000, km=100_000),
+        _vehicle(1_000_000, km=100_000),
+        _vehicle(1_000_000, km=100_000),
+    ]
+
+    low_km = valuate_manual_comparables(_vehicle(1_000_000, km=40_000), comparables)
+    high_km = valuate_manual_comparables(_vehicle(1_000_000, km=160_000), comparables)
+
+    assert low_km.predicted_price > 1_000_000
+    assert high_km.predicted_price < 1_000_000
+    assert high_km.predicted_price < low_km.predicted_price * 0.93
+    assert high_km.km_adjustment_pct_per_10k == -0.75
+
+
+def test_structured_body_condition_changes_fair_value():
+    comparables = [_vehicle(1_500_000), _vehicle(1_500_000), _vehicle(1_500_000)]
+    original = valuate_manual_comparables(
+        _vehicle(1_400_000, body_condition={"hood": "original"}),
+        comparables,
+    )
+    changed = valuate_manual_comparables(
+        _vehicle(
+            1_400_000,
+            body_condition={"hood": "replaced", "roof": "painted"},
+        ),
+        comparables,
+    )
+
+    assert changed.predicted_price < original.predicted_price
+    assert changed.damage_adjustment_pct < 0
+    assert "değişen" in " ".join(changed.explanation_tr)
+
+
+def test_heavy_damage_record_is_a_binary_condition_penalty():
+    comparables = [_vehicle(1_500_000), _vehicle(1_500_000), _vehicle(1_500_000)]
+    result = valuate_manual_comparables(
+        _vehicle(1_300_000, heavy_damage=True),
+        comparables,
+    )
+
+    assert result.predicted_price == 1_320_000
+    assert result.damage_adjustment_pct == -12.0
+    assert any("ağır hasar kaydı" in item.lower() for item in result.explanation_tr)
