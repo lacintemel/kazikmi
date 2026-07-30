@@ -7,6 +7,12 @@ from math import floor
 from statistics import median
 from typing import Literal
 
+from kazikmi.ml.vehicle_condition import (
+    body_condition_counts,
+    condition_price_factor,
+    effective_damage_level,
+)
+
 DAMAGE_PRICE_FACTORS = {
     0: 1.0,
     1: 0.98,
@@ -15,6 +21,7 @@ DAMAGE_PRICE_FACTORS = {
     4: 0.90,
 }
 SUSPICIOUS_LOW_PRICE_RATIO = 0.70
+MANUAL_KM_PRICE_FACTOR_PER_10K = 0.9925
 
 Verdict = Literal["suspicious_low", "underpriced", "fair", "overpriced"]
 RiskLevel = Literal["normal", "caution", "high"]
@@ -26,8 +33,10 @@ class ManualVehicle:
 
     price: int
     year: int
-    km: int | None
+    km: int
     damage_level: int = 0
+    heavy_damage: bool = False
+    body_condition: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -42,6 +51,7 @@ class ManualValuation:
     confidence: float
     undamaged_predicted_price: int
     damage_adjustment_pct: float
+    km_adjustment_pct_per_10k: float
     suspicious_price_threshold: int
     risk_level: RiskLevel
     risk_flags: tuple[str, ...]
@@ -68,23 +78,63 @@ def damage_price_factor(level: int) -> float:
     return DAMAGE_PRICE_FACTORS.get(max(0, min(4, level)), DAMAGE_PRICE_FACTORS[4])
 
 
-def _adjust_price_for_target_damage(price: int, source_level: int, target_level: int) -> int:
-    undamaged_equivalent = price / damage_price_factor(source_level)
-    adjusted = undamaged_equivalent * damage_price_factor(target_level)
+def _vehicle_condition_factor(vehicle: ManualVehicle) -> float:
+    if vehicle.heavy_damage or vehicle.body_condition:
+        return condition_price_factor(vehicle.heavy_damage, vehicle.body_condition)
+    return damage_price_factor(vehicle.damage_level)
+
+
+def _adjust_price_for_target_condition(
+    price: int,
+    source_factor: float,
+    target_factor: float,
+) -> int:
+    undamaged_equivalent = price / source_factor
+    adjusted = undamaged_equivalent * target_factor
     return max(1_000, int(round(adjusted / 1_000) * 1_000))
+
+
+def _adjust_price_for_target_km(
+    price: int,
+    source_km: int,
+    target_km: int,
+    factor_per_10k: float,
+) -> int:
+    delta_10k = (target_km - source_km) / 10_000
+    factor = max(0.70, min(1.30, factor_per_10k**delta_10k))
+    return max(1_000, int(round(price * factor / 1_000) * 1_000))
 
 
 def valuate_manual_comparables(
     target: ManualVehicle,
     comparables: list[ManualVehicle],
+    *,
+    normalize_km: bool = True,
+    km_price_factor_per_10k: float = MANUAL_KM_PRICE_FACTOR_PER_10K,
 ) -> ManualValuation:
     """Value a target from user-entered peers without any external network access."""
     if len(comparables) < 3:
         raise ValueError("En az üç emsal gereklidir")
 
-    all_prices = [
-        _adjust_price_for_target_damage(item.price, item.damage_level, target.damage_level)
+    target_condition_factor = _vehicle_condition_factor(target)
+    km_normalized_prices = [
+        _adjust_price_for_target_km(
+            item.price,
+            item.km,
+            target.km,
+            km_price_factor_per_10k,
+        )
+        if normalize_km
+        else item.price
         for item in comparables
+    ]
+    all_prices = [
+        _adjust_price_for_target_condition(
+            km_normalized_prices[index],
+            _vehicle_condition_factor(item),
+            target_condition_factor,
+        )
+        for index, item in enumerate(comparables)
     ]
     accepted_indexes = list(range(len(comparables)))
 
@@ -112,10 +162,10 @@ def valuate_manual_comparables(
     prices = [all_prices[index] for index in accepted_indexes]
     predicted_price = round(median(prices))
     undamaged_prices = [
-        _adjust_price_for_target_damage(
-            comparables[index].price,
-            comparables[index].damage_level,
-            0,
+        _adjust_price_for_target_condition(
+            km_normalized_prices[index],
+            _vehicle_condition_factor(comparables[index]),
+            1.0,
         )
         for index in accepted_indexes
     ]
@@ -150,15 +200,12 @@ def valuate_manual_comparables(
     similarity_scores: list[float] = []
     for item in accepted:
         year_score = max(0.0, 1.0 - abs(item.year - target.year) / 5)
-        if item.km is None or target.km is None:
-            km_score = 0.5
-        else:
-            km_score = max(0.0, 1.0 - abs(item.km - target.km) / 150_000)
-        damage_score = max(
+        km_score = max(0.0, 1.0 - abs(item.km - target.km) / 150_000)
+        condition_score = max(
             0.0,
-            1.0 - abs(item.damage_level - target.damage_level) / 4,
+            1.0 - abs(_vehicle_condition_factor(item) - target_condition_factor) / 0.25,
         )
-        similarity_scores.append((year_score + km_score + damage_score) / 3)
+        similarity_scores.append((year_score + km_score + condition_score) / 3)
     similarity_score = sum(similarity_scores) / len(similarity_scores)
 
     confidence = round(
@@ -172,20 +219,40 @@ def valuate_manual_comparables(
         2,
     )
 
-    damage_adjustment_pct = round((damage_price_factor(target.damage_level) - 1) * 100, 1)
+    damage_adjustment_pct = round((target_condition_factor - 1) * 100, 1)
+    km_adjustment_pct_per_10k = (
+        round((km_price_factor_per_10k - 1) * 100, 2) if normalize_km else 0.0
+    )
     explanation = [
         f"{len(accepted)} manuel emsalin medyanı kullanıldı",
         f"Emsal fiyat aralığı {lower_bound:,}–{upper_bound:,} TL",
         "Harici bir siteye otomatik ağ isteği yapılmadı",
     ]
-    if target.damage_level > 0:
+    if normalize_km:
         explanation.append(
-            "Hasar seviyesine göre yerel kontrollü emsallerden türetilen "
-            f"yaklaşık %{abs(damage_adjustment_pct):.1f} değer düzeltmesi uygulandı"
+            "Emsal kilometreleri hedef araca göre her 10.000 km için "
+            f"%{abs(km_adjustment_pct_per_10k):.2f} fiyat etkisiyle normalize edildi"
+        )
+    if damage_adjustment_pct < 0:
+        explanation.append(
+            "Ağır hasar kaydı ve seçilen kaporta parçalarına göre "
+            f"yaklaşık %{abs(damage_adjustment_pct):.1f} kondisyon düzeltmesi uygulandı"
         )
         explanation.append(
-            "Parça, şasi ve onarım niteliği bilinmediği için hasar düzeltmesi yaklaşık değerdir"
+            "Onarım kalitesi, şasi durumu ve ekspertiz verisi bilinmediği için bu düzeltme yaklaşık değerdir"
         )
+    if target.body_condition:
+        counts = body_condition_counts(target.body_condition)
+        selected = [
+            f"{counts['local_painted']} lokal boyalı" if counts["local_painted"] else "",
+            f"{counts['painted']} boyalı" if counts["painted"] else "",
+            f"{counts['replaced']} değişen" if counts["replaced"] else "",
+        ]
+        selected_text = ", ".join(value for value in selected if value)
+        if selected_text:
+            explanation.append(f"Kaporta seçimi: {selected_text} parça")
+    if target.heavy_damage:
+        explanation.append("Araçta ağır hasar kaydı olduğu beyan edildi")
     if rejected_indexes:
         explanation.append(
             f"{len(rejected_indexes)} belirgin fiyat aykırısı hesaplamadan çıkarıldı"
@@ -211,11 +278,16 @@ def valuate_manual_comparables(
         risk_flags.append(
             "Fiyat adil aralığın altında; fırsat olabilir ancak ilan açıklaması, hasar kaydı ve satıcı yetkisi doğrulanmalıdır."
         )
-    if target.damage_level >= 3 and risk_level == "normal":
+    target_damage_level = effective_damage_level(
+        target.heavy_damage,
+        target.body_condition,
+        legacy_level=target.damage_level,
+    )
+    if target_damage_level >= 3 and risk_level == "normal":
         risk_level = "caution"
-    if target.damage_level >= 3:
+    if target_damage_level >= 3:
         risk_flags.append(
-            "Orta/ağır hasarda şasi, kritik parçalar ve onarım kalitesi fiyatı bu yaklaşık düzeltmeden daha fazla etkileyebilir."
+            "Ağır hasar kaydı veya kritik değişen parçalar bulunuyor; şasi ve onarım kalitesi fiyatı bu yaklaşık düzeltmeden daha fazla etkileyebilir."
         )
 
     return ManualValuation(
@@ -227,6 +299,7 @@ def valuate_manual_comparables(
         confidence=confidence,
         undamaged_predicted_price=undamaged_predicted_price,
         damage_adjustment_pct=damage_adjustment_pct,
+        km_adjustment_pct_per_10k=km_adjustment_pct_per_10k,
         suspicious_price_threshold=suspicious_price_threshold,
         risk_level=risk_level,
         risk_flags=tuple(risk_flags),
