@@ -3,211 +3,278 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="KazikMi — Çevrimdışı veri veya elle girilen emsallerle yerel araç fiyat analizi.">
-    <title>KazikMi — Bu Araba Kazık Mı?</title>
+    <meta name="description" content="Kazık mı? — Araç ilan fiyatını kilometre, hasar ve emsal verileriyle bağımsız olarak değerlendirin.">
+    <meta name="theme-color" content="#ffffff">
+    <title>Kazık mı? — Bağımsız Araç Fiyat Analizi</title>
     <link rel="stylesheet" href="/static/css/style.css">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔍</text></svg>">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%231755cd%22/><text x=%2250%22 y=%2267%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22 font-size=%2254%22 font-weight=%22700%22>K</text></svg>">
 </head>
 <body>
-    <div class="bg-grid"></div>
-    <div class="bg-glow bg-glow-1"></div>
-    <div class="bg-glow bg-glow-2"></div>
-
-    <header class="header">
+    <header class="site-header">
         <div class="container header-inner">
-            <a href="/" class="logo">
-                <div class="logo-icon">🔍</div>
-                <span class="logo-text">KazikMi</span>
+            <a href="/" class="brand" aria-label="Kazık mı? ana sayfa">
+                <span class="brand-mark" aria-hidden="true">K</span>
+                <span class="brand-copy">
+                    <strong>Kazık mı?</strong>
+                    <small>Araç fiyat analizi</small>
+                </span>
             </a>
-            <div class="header-stats">
-                <div class="stat-badge"><span class="dot"></span>Yerel MVP</div>
-                <div class="stat-badge"><span>🛡️</span>Otomatik veri erişimi kapalı</div>
+            <div class="header-meta" aria-label="Sistem durumu">
+                <span class="status-item"><i class="status-dot"></i>47.279 yerel kayıt</span>
+                <span class="status-item status-item-muted">İlan sitelerine otomatik erişim yok</span>
             </div>
         </div>
     </header>
 
     <main>
-        <section class="hero manual-hero">
-            <div class="container">
-                <h1>Bu Araba <span class="gradient">Kazık Mı?</span></h1>
-                <p>Hedef aracı girin; hazır çevrimdışı referans veriden veya kendi emsallerinizden şeffaf bir fiyat değerlendirmesi alın.</p>
-                <div class="privacy-note">
-                    <span>🔒</span>
-                    <span>Uygulama ilan sitelerine bağlanmaz. Linkler yalnızca sizin referansınız olarak saklanır.</span>
+        <section class="hero">
+            <div class="container hero-layout">
+                <div class="hero-copy">
+                    <p class="eyebrow">Bağımsız araç fiyat analizi</p>
+                    <h1>İlan fiyatını piyasa verisiyle karşılaştır.</h1>
+                    <p class="hero-lead">Aracın kilometre ve hasar durumuna göre adil fiyat aralığını gör; şüpheli sapmaları ve bütçene uygun alternatifleri tek analizde değerlendir.</p>
+                    <ul class="hero-benefits" aria-label="Analiz kapsamı">
+                        <li>Km ve hasar düzeltmesi</li>
+                        <li>Fiyat sapması uyarısı</li>
+                        <li>Bütçe alternatifleri</li>
+                    </ul>
                 </div>
+                <aside class="method-card" aria-label="Veri kapsamı">
+                    <p class="method-label">Analiz kapsamı</p>
+                    <div class="method-row"><span>Referans veri</span><strong>47.279 araç</strong></div>
+                    <div class="method-row"><span>Tahmin dönemi</span><strong>Haziran 2026</strong></div>
+                    <div class="method-row"><span>Yaklaşım</span><strong>Fiyat aralığı</strong></div>
+                    <p>Sonuçlar karar desteğidir; ekspertiz veya canlı ilan doğrulaması yerine geçmez.</p>
+                </aside>
             </div>
         </section>
 
-        <section class="container input-section">
+        <section class="container analysis-section">
             <form id="manualAnalysisForm" onsubmit="analyzeManual(event)">
-                <div class="card input-card">
-                    <div class="card-header">
-                        <div class="card-icon" style="background: var(--blue-bg); color: var(--blue);">🚗</div>
-                        <div>
-                            <div class="card-title">1. Analiz Edilecek Araç</div>
-                            <div class="card-subtitle">Katalogdaki bir değeri listeden seçin veya yazarak bulun</div>
+                <section class="panel vehicle-panel" aria-labelledby="vehicleFormTitle">
+                    <div class="panel-heading">
+                        <div class="heading-index" aria-hidden="true">01</div>
+                        <div class="heading-copy">
+                            <h2 id="vehicleFormTitle">İlan bilgileri</h2>
+                            <p>Aracı katalogdan seçin, ilandaki kilometre ve fiyatı girin.</p>
                         </div>
+                        <span class="time-pill">Yaklaşık 1 dakika</span>
                     </div>
 
+                    <div class="form-section-label">
+                        <span>Aracı tanımlayın</span>
+                        <small><b>*</b> Zorunlu alan</small>
+                    </div>
                     <div class="form-grid">
-                        <label class="form-field">
-                            <span>Marka *</span>
-                            <input id="targetBrand" list="brandOptions" maxlength="100" placeholder="Yazın veya seçin" autocomplete="off" required>
-                            <datalist id="brandOptions"></datalist>
-                        </label>
-                        <label class="form-field">
-                            <span>Seri / Model *</span>
-                            <input id="targetModel" list="seriesOptions" maxlength="100" placeholder="Önce marka seçin" autocomplete="off" required>
-                            <datalist id="seriesOptions"></datalist>
-                        </label>
-                        <label class="form-field">
-                            <span>Paket</span>
-                            <input id="targetPackage" list="packageOptions" maxlength="200" placeholder="Yazın veya seçin" autocomplete="off">
-                            <datalist id="packageOptions"></datalist>
-                        </label>
-                        <label class="form-field">
-                            <span>Yıl *</span>
-                            <input id="targetYear" list="yearOptions" type="number" min="1950" max="2100" placeholder="Yazın veya seçin" required>
-                            <datalist id="yearOptions"></datalist>
-                        </label>
-                        <label class="form-field">
-                            <span>Kilometre *</span>
-                            <input id="targetKm" type="number" min="0" max="2000000" placeholder="45000" required>
-                        </label>
-                        <label class="form-field">
-                            <span>İstenen Fiyat (TL) *</span>
-                            <input id="targetPrice" type="number" min="1" max="100000000" placeholder="1500000" required>
-                        </label>
-                        <label class="form-field">
-                            <span>Şehir</span>
-                            <input id="targetCity" maxlength="100" placeholder="İstanbul">
-                        </label>
-                        <label class="form-field">
-                            <span>Yakıt</span>
-                            <input id="targetFuel" list="fuelOptions" maxlength="100" placeholder="Yazın veya seçin" autocomplete="off">
-                            <datalist id="fuelOptions"></datalist>
-                        </label>
-                        <label class="form-field">
-                            <span>Vites</span>
-                            <input id="targetTransmission" list="transmissionOptions" maxlength="100" placeholder="Yazın veya seçin" autocomplete="off">
-                            <datalist id="transmissionOptions"></datalist>
-                        </label>
-                        <label class="form-field">
-                            <span>Hasar Seviyesi</span>
-                            <select id="targetDamage">
-                                <option value="0">Hasarsız</option>
-                                <option value="1">Çok hafif</option>
-                                <option value="2">Hafif</option>
-                                <option value="3">Orta</option>
-                                <option value="4">Ağır</option>
-                            </select>
-                        </label>
-                        <label class="form-field form-field-wide">
-                            <span>Referans Linki (opsiyonel)</span>
-                            <input id="targetReferenceUrl" type="url" maxlength="2048" placeholder="Tarayıcıda baktığınız ilanın linki">
-                            <small>Sunucu bu adrese istek göndermez.</small>
-                        </label>
-                    </div>
-                    <div class="reference-action">
-                        <div>
-                            <strong>Hazır veriyle hızlı analiz</strong>
-                            <span>47.279 güvenli kayıt · 2026-06 tahmin dönemi · canlı piyasa verisi değildir</span>
+                        <div class="form-field catalog-field">
+                            <label for="targetBrand">Marka <b>*</b></label>
+                            <div class="combo-control">
+                                <input id="targetBrand" maxlength="100" placeholder="Marka ara" autocomplete="off" required role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="brandOptions">
+                                <button class="combo-trigger" type="button" data-combo-trigger="brandOptions" aria-label="Marka seçeneklerini göster"><span></span></button>
+                            </div>
+                            <div id="brandOptions" class="combo-menu" role="listbox" aria-label="Marka seçenekleri"></div>
                         </div>
-                        <button id="referenceAnalyzeBtn" class="search-btn" type="button" onclick="analyzeReference()">
-                            Hazır Veriden Analiz Et
-                        </button>
-                    </div>
-                </div>
 
-                <div class="card input-card comparables-card">
-                    <div class="card-header split-header">
-                        <div class="header-copy">
-                            <div class="card-icon" style="background: rgba(139, 92, 246, 0.1); color: #a78bfa;">📊</div>
-                            <div>
-                                <div class="card-title">2. Güncel Emsalleriniz (isteğe bağlı)</div>
-                                <div class="card-subtitle">En az 3 emsal ekleyin; boş bırakırsanız fiyat ve alternatifler yerel veriden hesaplanır</div>
+                        <div class="form-field catalog-field">
+                            <label for="targetModel">Seri / model <b>*</b></label>
+                            <div class="combo-control">
+                                <input id="targetModel" maxlength="100" placeholder="Önce marka seçin" autocomplete="off" required role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="seriesOptions">
+                                <button class="combo-trigger" type="button" data-combo-trigger="seriesOptions" aria-label="Model seçeneklerini göster"><span></span></button>
+                            </div>
+                            <div id="seriesOptions" class="combo-menu" role="listbox" aria-label="Seri ve model seçenekleri"></div>
+                        </div>
+
+                        <div class="form-field catalog-field">
+                            <label for="targetPackage">Paket</label>
+                            <div class="combo-control">
+                                <input id="targetPackage" maxlength="200" placeholder="Paket ara veya seç" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="packageOptions">
+                                <button class="combo-trigger" type="button" data-combo-trigger="packageOptions" aria-label="Paket seçeneklerini göster"><span></span></button>
+                            </div>
+                            <div id="packageOptions" class="combo-menu" role="listbox" aria-label="Paket seçenekleri"></div>
+                        </div>
+
+                        <div class="form-field catalog-field">
+                            <label for="targetYear">Model yılı <b>*</b></label>
+                            <div class="combo-control">
+                                <input id="targetYear" type="number" min="1950" max="2100" placeholder="Yıl seçin" required role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="yearOptions">
+                                <button class="combo-trigger" type="button" data-combo-trigger="yearOptions" aria-label="Yıl seçeneklerini göster"><span></span></button>
+                            </div>
+                            <div id="yearOptions" class="combo-menu" role="listbox" aria-label="Model yılı seçenekleri"></div>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="targetKm">Kilometre <b>*</b></label>
+                            <div class="input-addon">
+                                <input id="targetKm" type="number" min="0" max="2000000" placeholder="45.000" required>
+                                <span>km</span>
                             </div>
                         </div>
-                        <div class="toolbar">
-                            <button class="secondary-btn" type="button" onclick="fillDemoData()">Örnek Doldur</button>
-                            <button class="secondary-btn" type="button" onclick="addComparableRow()">+ Satır Ekle</button>
-                            <label class="secondary-btn file-btn">
-                                CSV Yükle
-                                <input id="csvInput" type="file" accept=".csv,text/csv" onchange="importComparableCsv(this)">
-                            </label>
-                            <button class="secondary-btn" type="button" onclick="downloadCsvTemplate()">CSV Şablonu</button>
+
+                        <div class="form-field">
+                            <label for="targetPrice">İlan fiyatı <b>*</b></label>
+                            <div class="input-addon">
+                                <input id="targetPrice" type="number" min="1" max="100000000" placeholder="1.500.000" required>
+                                <span>TL</span>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="comparables-wrap">
-                        <table class="comparables-table">
-                            <thead>
-                                <tr>
-                                    <th>Başlık</th>
-                                    <th>Fiyat (TL) *</th>
-                                    <th>Yıl *</th>
-                                    <th>Km</th>
-                                    <th>Şehir</th>
-                                    <th>Hasar</th>
-                                    <th>Referans linki</th>
-                                    <th></th>
-                                </tr>
-                            </thead>
-                            <tbody id="comparableRows"></tbody>
-                        </table>
+                    <div class="form-section-label form-section-label-spaced"><span>Değerlendirmeyi hassaslaştırın</span><small>İsteğe bağlı</small></div>
+                    <div class="form-grid secondary-fields">
+                        <div class="form-field">
+                            <label for="targetCity">Şehir</label>
+                            <input id="targetCity" maxlength="100" placeholder="Örn. İstanbul">
+                        </div>
+
+                        <div class="form-field catalog-field">
+                            <label for="targetFuel">Yakıt</label>
+                            <div class="combo-control">
+                                <input id="targetFuel" maxlength="100" placeholder="Yakıt türü seçin" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="fuelOptions">
+                                <button class="combo-trigger" type="button" data-combo-trigger="fuelOptions" aria-label="Yakıt seçeneklerini göster"><span></span></button>
+                            </div>
+                            <div id="fuelOptions" class="combo-menu" role="listbox" aria-label="Yakıt seçenekleri"></div>
+                        </div>
+
+                        <div class="form-field catalog-field">
+                            <label for="targetTransmission">Vites</label>
+                            <div class="combo-control">
+                                <input id="targetTransmission" maxlength="100" placeholder="Vites türü seçin" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="transmissionOptions">
+                                <button class="combo-trigger" type="button" data-combo-trigger="transmissionOptions" aria-label="Vites seçeneklerini göster"><span></span></button>
+                            </div>
+                            <div id="transmissionOptions" class="combo-menu" role="listbox" aria-label="Vites seçenekleri"></div>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="targetDamage">Hasar durumu</label>
+                            <select id="targetDamage">
+                                <option value="0">Hasarsız / boyasız</option>
+                                <option value="1">Çok hafif hasar</option>
+                                <option value="2">Hafif hasar</option>
+                                <option value="3">Orta hasar</option>
+                                <option value="4">Ağır hasar</option>
+                            </select>
+                        </div>
+
+                        <div class="form-field form-field-wide">
+                            <label for="targetReferenceUrl">İlan bağlantısı</label>
+                            <input id="targetReferenceUrl" type="url" maxlength="2048" placeholder="İncelediğiniz ilanın bağlantısını ekleyin">
+                            <small class="field-help">Yalnızca analiz kaydınıza eklenir; bağlantıya otomatik istek gönderilmez.</small>
+                        </div>
                     </div>
-                    <div class="form-footer">
-                        <p class="row-count" id="comparableCount">0 emsal</p>
-                        <button id="analyzeBtn" class="search-btn" type="submit">Fiyatı ve Alternatifleri Analiz Et</button>
+
+                    <div class="primary-action">
+                        <div class="action-copy">
+                            <strong>Yerel piyasa referansıyla değerlendir</strong>
+                            <span>Adil fiyat aralığı, risk uyarısı ve araç alternatiflerini hesaplar.</span>
+                        </div>
+                        <button id="referenceAnalyzeBtn" class="primary-button" type="button" onclick="analyzeReference()">
+                            <span>Fiyat analizini başlat</span><i aria-hidden="true">→</i>
+                        </button>
                     </div>
-                </div>
+                </section>
+
+                <details class="panel comparables-panel" id="comparablesPanel">
+                    <summary class="comparables-summary">
+                        <span class="heading-index" aria-hidden="true">02</span>
+                        <span class="heading-copy">
+                            <strong>Kendi emsallerinizi kullanın</strong>
+                            <small>Zorunlu değil. Eklediğiniz güncel ilanlarla ayrı bir fiyat karşılaştırması yapar.</small>
+                        </span>
+                        <span class="optional-pill">İsteğe bağlı <i aria-hidden="true"></i></span>
+                    </summary>
+                    <div class="comparables-content">
+                        <div class="info-note">
+                            <div>
+                                <strong>Ne zaman kullanmalısınız?</strong>
+                                <span>Piyasada bulduğunuz benzer ilanları doğrudan karşılaştırmak istediğinizde.</span>
+                            </div>
+                            <p>En az 3 emsal girin. Her emsal için yalnızca fiyat ve yıl zorunludur.</p>
+                        </div>
+                        <div class="comparables-toolbar">
+                            <div class="toolbar-copy">
+                                <strong>Emsal ilanlar</strong>
+                                <span>Benzer araçları aşağıdaki tabloya ekleyin.</span>
+                            </div>
+                            <div class="toolbar-actions">
+                                <button class="secondary-button" type="button" onclick="fillDemoData()">Örnek veri</button>
+                                <button class="secondary-button" type="button" onclick="addComparableRow()">Emsal ekle</button>
+                                <label class="secondary-button file-button">
+                                    CSV'den aktar
+                                    <input id="csvInput" type="file" accept=".csv,text/csv" onchange="importComparableCsv(this)">
+                                </label>
+                                <button class="text-button" type="button" onclick="downloadCsvTemplate()">Şablonu indir</button>
+                            </div>
+                        </div>
+
+                        <div class="comparables-wrap">
+                            <table class="comparables-table">
+                                <thead>
+                                    <tr>
+                                        <th>Araç / ilan</th>
+                                        <th>Fiyat *</th>
+                                        <th>Yıl *</th>
+                                        <th>Km</th>
+                                        <th>Şehir</th>
+                                        <th>Hasar</th>
+                                        <th>Bağlantı</th>
+                                        <th><span class="sr-only">İşlem</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="comparableRows"></tbody>
+                            </table>
+                        </div>
+                        <div class="comparables-footer">
+                            <p class="row-count" id="comparableCount">0 emsal hazır</p>
+                            <button id="analyzeBtn" class="primary-button" type="submit"><span>Emsallerle analiz et</span><i aria-hidden="true">→</i></button>
+                        </div>
+                    </div>
+                </details>
             </form>
         </section>
 
         <div class="container">
-            <div class="error-card" id="errorCard">
-                <span class="error-icon">⚠️</span>
+            <div class="error-card" id="errorCard" role="alert">
+                <span class="error-mark" aria-hidden="true">!</span>
                 <span class="error-text" id="errorText"></span>
             </div>
         </div>
 
-        <section class="results container" id="resultsSection">
-            <div class="grid-2">
-                <div class="card" id="detailCard">
-                    <div class="card-header">
-                        <div class="card-icon" style="background: var(--blue-bg); color: var(--blue);">🚗</div>
-                        <div>
-                            <div class="card-title" id="listingTitle">—</div>
-                            <div class="card-subtitle" id="listingSubtitle">Araç Detayları</div>
-                        </div>
+        <section class="results container" id="resultsSection" aria-labelledby="resultsTitle">
+            <div class="results-heading">
+                <p class="eyebrow">Değerlendirme</p>
+                <h2 id="resultsTitle">Analiz sonucu</h2>
+                <p>Fiyat aralığını ve kararı etkileyen verileri birlikte inceleyin.</p>
+            </div>
+
+            <div class="result-grid result-grid-primary">
+                <article class="panel result-card" id="detailCard">
+                    <div class="result-card-heading">
+                        <span class="result-kicker">İncelenen araç</span>
+                        <h3 id="listingTitle">—</h3>
+                        <p id="listingSubtitle">Araç detayları</p>
                     </div>
                     <div id="listingDetails"></div>
-                </div>
+                </article>
 
-                <div class="card verdict-card" id="verdictCard">
-                    <div class="card-header">
-                        <div class="card-icon" style="background: var(--accent-glow); color: var(--accent);">📊</div>
-                        <div>
-                            <div class="card-title">Fiyat Değerlendirmesi</div>
-                            <div class="card-subtitle" id="valuationMethodSubtitle">Emsal medyanı</div>
-                        </div>
+                <article class="panel result-card verdict-card" id="verdictCard">
+                    <div class="result-card-heading">
+                        <span class="result-kicker">Fiyat değerlendirmesi</span>
+                        <h3 id="valuationMethodSubtitle">Emsal medyanı</h3>
                     </div>
                     <div class="price-big" id="verdictPrice">—</div>
                     <div id="verdictBadge"></div>
                     <div class="gauge-bar"><div class="gauge-fill" id="verdictGauge" style="width: 0%"></div></div>
                     <div class="confidence-text" id="verdictConfidence"></div>
                     <div class="price-risk-alert" id="priceRiskAlert" hidden></div>
-                </div>
+                </article>
             </div>
 
-            <div class="grid-2">
-                <div class="card">
-                    <div class="card-header">
-                        <div class="card-icon" style="background: var(--green-bg); color: var(--green);">🧮</div>
-                        <div>
-                            <div class="card-title">Emsal Özeti</div>
-                            <div class="card-subtitle">Hesaplamada kullanılan şeffaf piyasa özeti</div>
-                        </div>
+            <div class="result-grid">
+                <article class="panel result-card">
+                    <div class="result-card-heading">
+                        <span class="result-kicker">Piyasa karşılaştırması</span>
+                        <h3>Emsal özeti</h3>
+                        <p>Hesaplamada kullanılan temel göstergeler.</p>
                     </div>
                     <div class="detail-row"><span class="detail-label">Kullanılan emsal</span><span class="detail-value" id="peerCount">—</span></div>
                     <div class="detail-row"><span class="detail-label">Emsal medyanı</span><span class="detail-value" id="marketMedian">—</span></div>
@@ -215,96 +282,92 @@
                     <div class="detail-row"><span class="detail-label">Araç segmenti</span><span class="detail-value" id="marketSegment">—</span></div>
                     <div class="detail-row"><span class="detail-label">Segment medyanı</span><span class="detail-value" id="segmentMedian">—</span></div>
                     <div class="detail-row"><span class="detail-label">Güven skoru</span><span class="detail-value" id="trustScore">—</span></div>
-                </div>
+                </article>
 
-                <div class="card" id="damageCard">
-                    <div class="card-header">
-                        <div class="card-icon" style="background: var(--yellow-bg); color: var(--yellow);">🛡️</div>
-                        <div>
-                            <div class="card-title">Girilen Hasar Durumu</div>
-                            <div class="card-subtitle">Hedef araç için seçtiğiniz seviye</div>
-                        </div>
+                <article class="panel result-card" id="damageCard">
+                    <div class="result-card-heading">
+                        <span class="result-kicker">Kondisyon etkisi</span>
+                        <h3>Hasar değerlendirmesi</h3>
+                        <p>Seçtiğiniz hasar seviyesinin tahmini fiyat etkisi.</p>
                     </div>
                     <div class="damage-meter" id="damageMeter"></div>
-                    <div class="detail-value" id="damageLabel" style="text-align:center; margin-top: 8px;">—</div>
+                    <div class="damage-label" id="damageLabel">—</div>
                     <div class="damage-price-impact" id="damagePriceImpact"></div>
-                </div>
+                </article>
             </div>
 
-            <div class="card recommendations-card" id="recommendationsCard" style="margin-bottom: 20px;">
-                <div class="card-header">
-                    <div class="card-icon" style="background: var(--green-bg); color: var(--green);">💡</div>
-                    <div>
-                        <div class="card-title">Bütçene Göre Araç Önerileri</div>
-                        <div class="card-subtitle">Aynı segment, daha ucuz seçenek ve makul ek bütçeyle üst segment karşılaştırması</div>
-                    </div>
+            <article class="panel recommendations-card" id="recommendationsCard">
+                <div class="section-heading">
+                    <span class="result-kicker">Bütçe seçenekleri</span>
+                    <h3>Bu fiyatla başka ne alınabilir?</h3>
+                    <p>Aynı segmentte daha avantajlı araçları ve makul ek bütçeyle ulaşılabilen seçenekleri karşılaştırın.</p>
                 </div>
                 <div class="recommendation-grid">
                     <section class="recommendation-group">
-                        <h3>Bu bütçede daha iyi göstergeler</h3>
-                        <p>Daha yeni, daha düşük kilometreli veya daha az hasarlı aynı segment seçenekleri.</p>
+                        <span class="group-number">01</span>
+                        <h4>Aynı bütçede daha iyi seçenek</h4>
+                        <p>Daha yeni, daha düşük kilometreli veya daha az hasarlı benzer araçlar.</p>
                         <div id="sameBudgetRecommendations"></div>
                     </section>
                     <section class="recommendation-group">
-                        <h3>Daha ucuza aynı segment</h3>
-                        <p>Temel araç sınıfını koruyarak bütçeyi düşürebilecek seçenekler.</p>
+                        <span class="group-number">02</span>
+                        <h4>Daha düşük bütçeli seçenek</h4>
+                        <p>Araç sınıfını koruyarak toplam harcamayı azaltabilecek alternatifler.</p>
                         <div id="cheaperRecommendations"></div>
                     </section>
                     <section class="recommendation-group">
-                        <h3>Biraz daha ekleyip üst segment</h3>
-                        <p>En fazla yaklaşık %30 ek bütçe ile ulaşılabilen üst sınıf seçenekler.</p>
+                        <span class="group-number">03</span>
+                        <h4>Üst segmente geçiş</h4>
+                        <p>Yaklaşık %30'a kadar ek bütçeyle değerlendirilebilecek üst sınıf araçlar.</p>
                         <div id="upgradeRecommendations"></div>
                     </section>
                 </div>
-                <p class="recommendation-disclaimer">Öneriler 2026-06 çevrimdışı verisindeki fiyat, yıl, kilometre ve hasar göstergelerine dayanır; canlı ilan, arıza garantisi veya ekspertiz yerine geçmez.</p>
-            </div>
+                <p class="recommendation-disclaimer">Öneriler çevrimdışı referans verisindeki fiyat, yıl, kilometre ve hasar göstergelerine dayanır. Canlı ilan kontrolü ve ekspertiz ayrıca yapılmalıdır.</p>
+            </article>
 
-            <div class="card" id="altCard" style="margin-bottom: 20px;">
-                <div class="card-header">
-                    <div class="card-icon" style="background: rgba(139, 92, 246, 0.1); color: #a78bfa;">🔄</div>
-                    <div>
-                        <div class="card-title">Kullanılan Emsaller</div>
-                        <div class="card-subtitle">Hedef araca benzerliğe göre sıralandı</div>
-                    </div>
+            <article class="panel peers-card" id="altCard">
+                <div class="section-heading">
+                    <span class="result-kicker">Benzer araçlar</span>
+                    <h3>Fiyat hesabındaki benzer araçlar</h3>
+                    <p>En yakın eşleşmeler önce gösterilir; kilometre ve hasar farkları hesaplamada düzeltilir.</p>
                 </div>
                 <div id="altList"></div>
-            </div>
+            </article>
 
-            <div class="card product-actions">
-                <div class="card-header">
-                    <div class="card-icon" style="background: var(--accent-glow); color: var(--accent);">⭐</div>
-                    <div>
-                        <div class="card-title">Analizi Sakla</div>
-                        <div class="card-subtitle">Sonucu bu tarayıcıya kaydet veya değerlendir</div>
-                    </div>
+            <article class="panel product-actions">
+                <div class="section-heading compact-heading">
+                    <span class="result-kicker">Sonraki adım</span>
+                    <h3>Bu analizi saklayın</h3>
+                    <p>Sonucu bu tarayıcıya kaydedebilir veya hesaplamayı değerlendirebilirsiniz.</p>
                 </div>
                 <div class="action-row">
-                    <button class="secondary-btn" type="button" onclick="saveCurrentAnalysis()">Analizi Kaydet</button>
-                    <button class="secondary-btn" type="button" onclick="sendFeedback(true)">👍 Faydalı</button>
-                    <button class="secondary-btn" type="button" onclick="sendFeedback(false)">👎 Geliştirilmeli</button>
+                    <button class="secondary-button" type="button" onclick="saveCurrentAnalysis()">Analizi kaydet</button>
+                    <button class="secondary-button" type="button" onclick="sendFeedback(true)">Faydalı</button>
+                    <button class="secondary-button" type="button" onclick="sendFeedback(false)">Geliştirilmeli</button>
                 </div>
                 <p class="action-status" id="actionStatus" aria-live="polite"></p>
-            </div>
+            </article>
         </section>
 
         <section class="container saved-section" id="savedSection">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-icon" style="background: var(--blue-bg); color: var(--blue);">📌</div>
-                    <div>
-                        <div class="card-title">Kayıtlı Analizler</div>
-                        <div class="card-subtitle">İki veya üç aracı yan yana karşılaştırın</div>
-                    </div>
+            <article class="panel saved-panel">
+                <div class="section-heading compact-heading">
+                    <span class="result-kicker">Kayıtlarınız</span>
+                    <h2>Kayıtlı analizler</h2>
+                    <p>İki veya üç aracı yan yana karşılaştırın.</p>
                 </div>
                 <div id="savedList" class="saved-list"></div>
-                <button class="secondary-btn" type="button" onclick="compareSelected()">Seçilenleri Karşılaştır</button>
+                <button class="secondary-button" type="button" onclick="compareSelected()">Seçilenleri karşılaştır</button>
                 <div id="comparisonTable" class="comparison-wrap"></div>
-            </div>
+            </article>
         </section>
     </main>
 
-    <footer class="footer">
-        <div class="container"><p>KazikMi v0.1.0 — Çevrimdışı ve manuel emsal analizi</p></div>
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <div><strong>Kazık mı?</strong><span>Bağımsız araç fiyat analizi</span></div>
+            <p>Sonuçlar bilgilendirme amaçlıdır; ekspertiz yerine geçmez.</p>
+        </div>
     </footer>
     <script src="/static/js/app.js"></script>
 </body>

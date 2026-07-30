@@ -8,9 +8,31 @@ let catalogOptions = {
     brands: [], series: [], packages: [], years: [], fuel_types: [], transmissions: [],
 };
 let catalogRefreshId = 0;
+const comboValues = new Map();
+let openComboId = null;
+let activeComboIndex = -1;
+
+const comboInputIds = {
+    brandOptions: 'targetBrand',
+    seriesOptions: 'targetModel',
+    packageOptions: 'targetPackage',
+    yearOptions: 'targetYear',
+    fuelOptions: 'targetFuel',
+    transmissionOptions: 'targetTransmission',
+};
+
+const comboEmptyMessages = {
+    brandOptions: 'Aramanızla eşleşen marka bulunamadı.',
+    seriesOptions: 'Serileri görmek için önce bir marka seçin.',
+    packageOptions: 'Paketleri görmek için önce bir seri seçin.',
+    yearOptions: 'Yılları görmek için araç seçimini tamamlayın.',
+    fuelOptions: 'Yakıt seçenekleri araç seçiminize göre gösterilir.',
+    transmissionOptions: 'Vites seçenekleri araç seçiminize göre gösterilir.',
+};
 
 document.addEventListener('DOMContentLoaded', () => {
-    for (let index = 0; index < 5; index += 1) addComparableRow();
+    initializeComboboxes();
+    for (let index = 0; index < 3; index += 1) addComparableRow();
     renderSavedAnalyses();
     initializeReferenceSelectors();
 });
@@ -31,23 +53,161 @@ function exactCatalogValue(value, options) {
     return options.find(option => normalizeCatalogValue(option) === normalized) ?? null;
 }
 
-function renderDatalist(id, values) {
-    const list = document.getElementById(id);
-    list.replaceChildren(...values.map(value => {
-        const option = document.createElement('option');
-        option.value = String(value);
-        return option;
-    }));
+function renderComboOptions(id, values, query = null) {
+    const menu = document.getElementById(id);
+    const input = document.getElementById(comboInputIds[id]);
+    if (!menu || !input) return;
+
+    const normalizedValues = [...new Set(values.map(value => String(value)))];
+    comboValues.set(id, normalizedValues);
+    const search = query === null ? '' : normalizeCatalogValue(query);
+    const filtered = search
+        ? normalizedValues
+            .filter(value => normalizeCatalogValue(value).includes(search))
+            .sort((left, right) => {
+                const leftStarts = normalizeCatalogValue(left).startsWith(search) ? 0 : 1;
+                const rightStarts = normalizeCatalogValue(right).startsWith(search) ? 0 : 1;
+                return leftStarts - rightStarts || left.localeCompare(right, 'tr');
+            })
+        : normalizedValues;
+    const visibleValues = filtered.slice(0, 120);
+    const selectedValue = exactCatalogValue(input.value, normalizedValues);
+
+    menu.replaceChildren();
+    if (!visibleValues.length) {
+        const empty = document.createElement('span');
+        empty.className = 'combo-empty';
+        empty.textContent = normalizedValues.length
+            ? 'Aramanızla eşleşen bir seçenek bulunamadı.'
+            : comboEmptyMessages[id];
+        menu.appendChild(empty);
+        activeComboIndex = -1;
+        input.removeAttribute('aria-activedescendant');
+        return;
+    }
+
+    visibleValues.forEach((value, index) => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.id = `${id}-option-${index}`;
+        option.className = 'combo-option';
+        option.setAttribute('role', 'option');
+        option.dataset.value = value;
+        option.textContent = value;
+        const isSelected = selectedValue === value;
+        option.setAttribute('aria-selected', String(isSelected));
+        option.classList.toggle('selected', isSelected);
+        option.addEventListener('pointerdown', event => event.preventDefault());
+        option.addEventListener('click', () => selectComboOption(id, value));
+        menu.appendChild(option);
+    });
+
+    if (filtered.length > visibleValues.length) {
+        const hint = document.createElement('span');
+        hint.className = 'combo-empty';
+        hint.textContent = 'Daha fazla sonuç için aramanızı daraltın.';
+        menu.appendChild(hint);
+    }
 }
 
 function renderCatalogOptions(options) {
     catalogOptions = options;
-    renderDatalist('brandOptions', options.brands || []);
-    renderDatalist('seriesOptions', options.series || []);
-    renderDatalist('packageOptions', options.packages || []);
-    renderDatalist('yearOptions', options.years || []);
-    renderDatalist('fuelOptions', options.fuel_types || []);
-    renderDatalist('transmissionOptions', options.transmissions || []);
+    renderComboOptions('brandOptions', options.brands || []);
+    renderComboOptions('seriesOptions', options.series || []);
+    renderComboOptions('packageOptions', options.packages || []);
+    renderComboOptions('yearOptions', options.years || []);
+    renderComboOptions('fuelOptions', options.fuel_types || []);
+    renderComboOptions('transmissionOptions', options.transmissions || []);
+}
+
+function openCombo(menuId, showAll = false) {
+    if (openComboId && openComboId !== menuId) closeCombo(openComboId);
+    const menu = document.getElementById(menuId);
+    const input = document.getElementById(comboInputIds[menuId]);
+    if (!menu || !input) return;
+    const values = comboValues.get(menuId) || [];
+    const exactValue = exactCatalogValue(input.value, values);
+    renderComboOptions(menuId, values, showAll || exactValue ? '' : input.value);
+    menu.classList.add('visible');
+    input.closest('.catalog-field')?.classList.add('combo-open');
+    input.setAttribute('aria-expanded', 'true');
+    openComboId = menuId;
+    activeComboIndex = -1;
+}
+
+function closeCombo(menuId = openComboId) {
+    if (!menuId) return;
+    const menu = document.getElementById(menuId);
+    const input = document.getElementById(comboInputIds[menuId]);
+    menu?.classList.remove('visible');
+    input?.closest('.catalog-field')?.classList.remove('combo-open');
+    input?.setAttribute('aria-expanded', 'false');
+    input?.removeAttribute('aria-activedescendant');
+    if (openComboId === menuId) openComboId = null;
+    activeComboIndex = -1;
+}
+
+function selectComboOption(menuId, value) {
+    const input = document.getElementById(comboInputIds[menuId]);
+    input.value = value;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    closeCombo(menuId);
+    input.focus();
+}
+
+function moveComboSelection(menuId, direction) {
+    const menu = document.getElementById(menuId);
+    const input = document.getElementById(comboInputIds[menuId]);
+    const options = [...menu.querySelectorAll('.combo-option')];
+    if (!options.length) return;
+    options.forEach(option => option.classList.remove('active'));
+    activeComboIndex = activeComboIndex < 0
+        ? (direction > 0 ? 0 : options.length - 1)
+        : (activeComboIndex + direction + options.length) % options.length;
+    const activeOption = options[activeComboIndex];
+    activeOption.classList.add('active');
+    activeOption.scrollIntoView({ block: 'nearest' });
+    input.setAttribute('aria-activedescendant', activeOption.id);
+}
+
+function initializeComboboxes() {
+    Object.entries(comboInputIds).forEach(([menuId, inputId]) => {
+        const input = document.getElementById(inputId);
+        const trigger = document.querySelector(`[data-combo-trigger="${menuId}"]`);
+        input.addEventListener('focus', () => openCombo(menuId));
+        input.addEventListener('input', () => {
+            renderComboOptions(menuId, comboValues.get(menuId) || [], input.value);
+            if (openComboId !== menuId) openCombo(menuId);
+        });
+        input.addEventListener('keydown', event => {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                if (openComboId !== menuId) openCombo(menuId);
+                moveComboSelection(menuId, event.key === 'ArrowDown' ? 1 : -1);
+            } else if (event.key === 'Enter' && openComboId === menuId && activeComboIndex >= 0) {
+                event.preventDefault();
+                document.getElementById(menuId).querySelectorAll('.combo-option')[activeComboIndex]?.click();
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                closeCombo(menuId);
+            } else if (event.key === 'Tab') {
+                closeCombo(menuId);
+            }
+        });
+        trigger.addEventListener('pointerdown', event => event.preventDefault());
+        trigger.addEventListener('click', () => {
+            if (openComboId === menuId) {
+                closeCombo(menuId);
+            } else {
+                openCombo(menuId, true);
+                input.focus();
+            }
+        });
+    });
+
+    document.addEventListener('pointerdown', event => {
+        if (!event.target.closest('.catalog-field')) closeCombo();
+    });
 }
 
 async function requestReferenceOptions(params = {}) {
@@ -150,22 +310,22 @@ function addComparableRow(data = {}) {
     const tbody = document.getElementById('comparableRows');
     const row = document.createElement('tr');
     row.innerHTML = `
-        <td><input class="comp-title" maxlength="250" placeholder="Emsal araç"></td>
-        <td><input class="comp-price" type="number" min="1" max="100000000" placeholder="1550000"></td>
-        <td><input class="comp-year" type="number" min="1950" max="2100" placeholder="2021"></td>
-        <td><input class="comp-km" type="number" min="0" max="2000000" placeholder="52000"></td>
-        <td><input class="comp-city" maxlength="100" placeholder="İstanbul"></td>
-        <td>
+        <td data-label="Araç / ilan"><input class="comp-title" maxlength="250" placeholder="Örn. Corolla Dream"></td>
+        <td data-label="Fiyat"><input class="comp-price" type="number" min="1" max="100000000" placeholder="1.550.000"></td>
+        <td data-label="Yıl"><input class="comp-year" type="number" min="1950" max="2100" placeholder="2021"></td>
+        <td data-label="Kilometre"><input class="comp-km" type="number" min="0" max="2000000" placeholder="52.000"></td>
+        <td data-label="Şehir"><input class="comp-city" maxlength="100" placeholder="İstanbul"></td>
+        <td data-label="Hasar">
             <select class="comp-damage">
                 <option value="0">Hasarsız</option>
-                <option value="1">Çok hafif</option>
-                <option value="2">Hafif</option>
-                <option value="3">Orta</option>
-                <option value="4">Ağır</option>
+                <option value="1">Çok hafif hasar</option>
+                <option value="2">Hafif hasar</option>
+                <option value="3">Orta hasar</option>
+                <option value="4">Ağır hasar</option>
             </select>
         </td>
-        <td><input class="comp-url" type="url" maxlength="2048" placeholder="Opsiyonel"></td>
-        <td><button class="row-remove" type="button" aria-label="Emsali sil">×</button></td>
+        <td data-label="Bağlantı"><input class="comp-url" type="url" maxlength="2048" placeholder="İsteğe bağlı"></td>
+        <td><button class="row-remove" type="button" aria-label="Bu emsali sil" title="Emsali sil">×</button></td>
     `;
     row.querySelector('.comp-title').value = data.title || '';
     row.querySelector('.comp-price').value = data.price || '';
@@ -327,7 +487,7 @@ async function analyzeManual(event) {
         showError(error.message || 'Analiz sırasında bir hata oluştu.');
     } finally {
         button.disabled = false;
-        button.textContent = 'Fiyatı ve Alternatifleri Analiz Et';
+        button.innerHTML = '<span>Emsallerle analiz et</span><i aria-hidden="true">→</i>';
     }
 }
 
@@ -355,7 +515,7 @@ async function analyzeReference() {
         showError(error.message || 'Çevrimdışı analiz sırasında bir hata oluştu.');
     } finally {
         button.disabled = false;
-        button.textContent = 'Hazır Veriden Analiz Et';
+        button.innerHTML = '<span>Fiyat analizini başlat</span><i aria-hidden="true">→</i>';
     }
 }
 
@@ -406,6 +566,7 @@ function fillDemoData() {
     ];
     document.getElementById('comparableRows').innerHTML = '';
     samples.forEach(addComparableRow);
+    document.getElementById('comparablesPanel').open = true;
     hideError();
     refreshCatalogScope().catch(error => showError(error.message));
 }
@@ -471,6 +632,7 @@ async function importComparableCsv(input) {
         if (!rows.length) throw new Error('CSV içinde kullanılabilir emsal bulunamadı.');
         document.getElementById('comparableRows').innerHTML = '';
         rows.slice(0, 50).forEach(addComparableRow);
+        document.getElementById('comparablesPanel').open = true;
         hideError();
     } catch (error) {
         showError(error.message);
@@ -525,17 +687,17 @@ function renderListingDetails(listing) {
 
 function renderVerdict(listing, valuation) {
     const verdictMap = {
-        suspicious_low: { label: '🚨 ŞÜPHELİ FİYAT', cls: 'suspicious-low', color: 'var(--red)', pct: 8 },
-        underpriced: { label: '✅ İYİ FİYAT', cls: 'underpriced', color: 'var(--green)', pct: 85 },
-        fair: { label: '⚖️ ADİL FİYAT', cls: 'fair', color: 'var(--yellow)', pct: 55 },
-        overpriced: { label: '❌ PAHALI', cls: 'overpriced', color: 'var(--red)', pct: 25 },
+        suspicious_low: { label: 'ŞÜPHELİ FİYAT', cls: 'suspicious-low', color: 'var(--red)', pct: 8 },
+        underpriced: { label: 'İYİ FİYAT', cls: 'underpriced', color: 'var(--green)', pct: 85 },
+        fair: { label: 'ADİL FİYAT', cls: 'fair', color: 'var(--yellow)', pct: 55 },
+        overpriced: { label: 'PAHALI', cls: 'overpriced', color: 'var(--red)', pct: 25 },
     };
     const verdict = verdictMap[valuation.verdict] || verdictMap.fair;
     document.getElementById('verdictPrice').textContent = formatPrice(listing.price);
     document.getElementById('verdictBadge').innerHTML = `<span class="verdict-badge ${verdict.cls}">${verdict.label}</span>`;
     const gauge = document.getElementById('verdictGauge');
     gauge.style.width = `${verdict.pct}%`;
-    gauge.style.background = `linear-gradient(90deg, ${verdict.color}, ${verdict.color}88)`;
+    gauge.style.background = verdict.color;
     const deviation = Number(valuation.deviation_pct || 0);
     const explanations = (valuation.explanation_tr || []).map(escapeHtml).join(' · ');
     document.getElementById('verdictConfidence').innerHTML = `
@@ -596,21 +758,35 @@ function renderAlternatives(alternatives) {
         container.innerHTML = '<p class="empty-state">Kullanılabilir emsal yok.</p>';
         return;
     }
-    container.innerHTML = alternatives.map(item => {
+    const renderItem = item => {
         const url = safeReferenceUrl(item.url);
         const adjustedPrice = item.km_adjusted_price && item.km_adjusted_price !== item.price
-            ? `<div class="alt-reason">Hedef km/hasara uyarlanmış: ${formatPrice(item.km_adjusted_price)}</div>`
+            ? `<div class="alt-reason">Karşılaştırma için düzeltilmiş: ${formatPrice(item.km_adjusted_price)}</div>`
             : '';
+        const meta = [
+            item.year,
+            item.km !== null ? `${formatNumber(item.km)} km` : null,
+            item.city || null,
+        ].filter(Boolean).join(' · ');
         const content = `
             <div class="alt-info">
                 <div class="alt-title">${escapeHtml(item.title || 'Emsal araç')}</div>
-                <div class="alt-meta">${escapeHtml(`${item.year} · ${item.km !== null ? `${formatNumber(item.km)} km` : 'km yok'} · ${item.city || 'şehir yok'}`)}</div>
+                <div class="alt-meta">${escapeHtml(meta)}</div>
             </div>
             <div><div class="alt-price">${formatPrice(item.price)}</div>${adjustedPrice}<div class="alt-reason">${escapeHtml(item.why || '')}</div></div>`;
         return url
             ? `<a class="alt-item" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${content}</a>`
             : `<div class="alt-item">${content}</div>`;
-    }).join('');
+    };
+    const initiallyVisible = alternatives.slice(0, 5);
+    const remaining = alternatives.slice(5);
+    container.innerHTML = `
+        <div class="peer-list">${initiallyVisible.map(renderItem).join('')}</div>
+        ${remaining.length ? `
+            <details class="more-peers">
+                <summary><span>${remaining.length} emsal daha göster</span><i aria-hidden="true"></i></summary>
+                <div class="peer-list peer-list-more">${remaining.map(renderItem).join('')}</div>
+            </details>` : ''}`;
 }
 
 function renderMarketRecommendations(alternatives) {
@@ -620,9 +796,9 @@ function renderMarketRecommendations(alternatives) {
         upper_segment_upgrade: document.getElementById('upgradeRecommendations'),
     };
     const emptyMessages = {
-        same_budget_better: 'Bu bütçede göstergeleri belirgin biçimde daha iyi güvenli aday bulunamadı.',
-        cheaper_same_segment: 'Kalite sınırlarını koruyan daha ucuz bir aday bulunamadı.',
-        upper_segment_upgrade: 'Yaklaşık %30 ek bütçe içinde uygun üst segment adayı bulunamadı.',
+        same_budget_better: 'Bu bütçede daha iyi verilere sahip uygun bir alternatif bulunamadı.',
+        cheaper_same_segment: 'Aynı sınıfta daha düşük fiyatlı uygun bir alternatif bulunamadı.',
+        upper_segment_upgrade: 'Ek bütçe aralığında uygun bir üst segment alternatif bulunamadı.',
     };
 
     Object.entries(groups).forEach(([type, container]) => {
