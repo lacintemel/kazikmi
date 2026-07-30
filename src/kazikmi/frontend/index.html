@@ -4,19 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Kazık mı? — Araç ilan fiyatını kilometre, hasar ve emsal verileriyle bağımsız olarak değerlendirin.">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#f4efe3">
     <title>Kazık mı? — Bağımsız Araç Fiyat Analizi</title>
     <link rel="stylesheet" href="/static/css/style.css">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%231755cd%22/><text x=%2250%22 y=%2267%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22 font-size=%2254%22 font-weight=%22700%22>K</text></svg>">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2218%22 fill=%22%231d252b%22/><circle cx=%2278%22 cy=%2222%22 r=%2210%22 fill=%22%23f25f3a%22/><text x=%2248%22 y=%2268%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22 font-size=%2254%22 font-weight=%22700%22>K</text></svg>">
 </head>
 <body>
     <header class="site-header">
         <div class="container header-inner">
             <a href="/" class="brand" aria-label="Kazık mı? ana sayfa">
-                <span class="brand-mark" aria-hidden="true">K</span>
+                <span class="brand-mark" aria-hidden="true">K<span></span></span>
                 <span class="brand-copy">
                     <strong>Kazık mı?</strong>
-                    <small>Araç fiyat analizi</small>
+                    <small>Bağımsız fiyat kontrolü</small>
                 </span>
             </a>
             <div class="header-meta" aria-label="Sistem durumu">
@@ -30,21 +30,21 @@
         <section class="hero">
             <div class="container hero-layout">
                 <div class="hero-copy">
-                    <p class="eyebrow">Bağımsız araç fiyat analizi</p>
-                    <h1>İlan fiyatını piyasa verisiyle karşılaştır.</h1>
-                    <p class="hero-lead">Aracın kilometre ve hasar durumuna göre adil fiyat aralığını gör; şüpheli sapmaları ve bütçene uygun alternatifleri tek analizde değerlendir.</p>
+                    <p class="eyebrow">Kazık mı? / Fiyat kontrol masası</p>
+                    <h1>İlan doğru olabilir.<br><span>Fiyat yine de yanlış olabilir.</span></h1>
+                    <p class="hero-lead">Paket, kilometre ve kaporta durumunu aynı hesapta buluştur. İlan fiyatının makul aralıkta mı, pahalı mı, yoksa şüpheli derecede ucuz mu olduğunu gör.</p>
                     <ul class="hero-benefits" aria-label="Analiz kapsamı">
-                        <li>Km ve hasar düzeltmesi</li>
-                        <li>Fiyat sapması uyarısı</li>
-                        <li>Bütçe alternatifleri</li>
+                        <li><b>01</b> Aracı seç</li>
+                        <li><b>02</b> Kaportayı işaretle</li>
+                        <li><b>03</b> Fiyat notunu oku</li>
                     </ul>
                 </div>
                 <aside class="method-card" aria-label="Veri kapsamı">
-                    <p class="method-label">Analiz kapsamı</p>
+                    <p class="method-label">KAZIKMI / ANALİZ FİŞİ</p>
                     <div class="method-row"><span>Referans veri</span><strong>47.279 araç</strong></div>
                     <div class="method-row"><span>Tahmin dönemi</span><strong>Haziran 2026</strong></div>
-                    <div class="method-row"><span>Yaklaşım</span><strong>Fiyat aralığı</strong></div>
-                    <p>Sonuçlar karar desteğidir; ekspertiz veya canlı ilan doğrulaması yerine geçmez.</p>
+                    <div class="method-row"><span>Hesaba girenler</span><strong>Paket · km · kaporta</strong></div>
+                    <p>Tek rakam değil, açıklanabilir bir fiyat aralığı üretir.</p>
                 </aside>
             </div>
         </section>
@@ -58,7 +58,7 @@
                             <h2 id="vehicleFormTitle">İlan bilgileri</h2>
                             <p>Aracı katalogdan seçin, ilandaki kilometre ve fiyatı girin.</p>
                         </div>
-                        <span class="time-pill">Yaklaşık 1 dakika</span>
+                        <span class="time-pill">Yaklaşık 2 dakika</span>
                     </div>
 
                     <div class="form-section-label">
@@ -123,7 +123,9 @@
                     <div class="form-grid secondary-fields">
                         <div class="form-field">
                             <label for="targetCity">Şehir</label>
-                            <input id="targetCity" maxlength="100" placeholder="Örn. İstanbul">
+                            <select id="targetCity">
+                                <option value="">Şehir seçin</option>
+                            </select>
                         </div>
 
                         <div class="form-field catalog-field">
@@ -144,23 +146,98 @@
                             <div id="transmissionOptions" class="combo-menu" role="listbox" aria-label="Vites seçenekleri"></div>
                         </div>
 
-                        <div class="form-field">
-                            <label for="targetDamage">Hasar durumu</label>
-                            <select id="targetDamage">
-                                <option value="0">Hasarsız / boyasız</option>
-                                <option value="1">Çok hafif hasar</option>
-                                <option value="2">Hafif hasar</option>
-                                <option value="3">Orta hasar</option>
-                                <option value="4">Ağır hasar</option>
-                            </select>
-                        </div>
-
                         <div class="form-field form-field-wide">
                             <label for="targetReferenceUrl">İlan bağlantısı</label>
                             <input id="targetReferenceUrl" type="url" maxlength="2048" placeholder="İncelediğiniz ilanın bağlantısını ekleyin">
                             <small class="field-help">Yalnızca analiz kaydınıza eklenir; bağlantıya otomatik istek gönderilmez.</small>
                         </div>
                     </div>
+
+                    <section class="condition-studio" aria-labelledby="conditionTitle">
+                        <div class="condition-heading">
+                            <div>
+                                <span class="condition-number">KONDİSYON / 01</span>
+                                <h3 id="conditionTitle">Kaporta durumunu araç üzerinde işaretleyin</h3>
+                                <p>Önce durum rengini, ardından araçtaki parçayı seçin. Her seçim tahmini fiyat aralığına yansır.</p>
+                            </div>
+                            <fieldset class="heavy-damage-field">
+                                <legend>Ağır hasar kaydı</legend>
+                                <label><input type="radio" name="targetHeavyDamage" value="false" checked><span>Hayır</span></label>
+                                <label><input type="radio" name="targetHeavyDamage" value="true"><span>Evet</span></label>
+                            </fieldset>
+                        </div>
+
+                        <div class="condition-workbench">
+                            <div class="condition-palette" aria-label="Kaporta durumu seçimi">
+                                <p>Uygulanacak durum</p>
+                                <button type="button" class="condition-tool" data-condition-tool="original">
+                                    <i class="state-original"></i><span><strong>Orijinal</strong><small>İşlemi geri al</small></span>
+                                </button>
+                                <button type="button" class="condition-tool" data-condition-tool="local_painted">
+                                    <i class="state-local"></i><span><strong>Lokal boyalı</strong><small>Bölgesel boya</small></span>
+                                </button>
+                                <button type="button" class="condition-tool active" data-condition-tool="painted">
+                                    <i class="state-painted"></i><span><strong>Boyalı</strong><small>Parça boyalı</small></span>
+                                </button>
+                                <button type="button" class="condition-tool" data-condition-tool="replaced">
+                                    <i class="state-replaced"></i><span><strong>Değişen</strong><small>Parça değişmiş</small></span>
+                                </button>
+                            </div>
+
+                            <div class="car-stage">
+                                <span class="car-direction">ÖN</span>
+                                <svg class="car-condition-map" viewBox="0 0 440 680" role="group" aria-label="Tıklanabilir araç kaporta şeması">
+                                    <path class="car-shell" d="M118 82 Q145 48 220 45 Q295 48 322 82 L368 166 L378 510 Q354 608 300 638 L140 638 Q86 608 62 510 L72 166 Z"/>
+                                    <g class="car-wheels" aria-hidden="true">
+                                        <rect x="39" y="150" width="30" height="100" rx="13"/><rect x="371" y="150" width="30" height="100" rx="13"/>
+                                        <rect x="39" y="440" width="30" height="100" rx="13"/><rect x="371" y="440" width="30" height="100" rx="13"/>
+                                    </g>
+                                    <rect class="car-panel" data-panel="front_bumper" data-panel-label="Ön tampon" data-state="original" tabindex="0" role="button" aria-label="Ön tampon: Orijinal" x="135" y="52" width="170" height="38" rx="15"><title>Ön tampon</title></rect>
+                                    <path class="car-panel" data-panel="hood" data-panel-label="Kaput" data-state="original" tabindex="0" role="button" aria-label="Kaput: Orijinal" d="M139 101 Q220 80 301 101 L320 213 Q220 188 120 213 Z"><title>Kaput</title></path>
+                                    <path class="car-glass" d="M122 222 Q220 194 318 222 L298 278 Q220 260 142 278 Z"/>
+                                    <path class="car-panel" data-panel="roof" data-panel-label="Tavan" data-state="original" tabindex="0" role="button" aria-label="Tavan: Orijinal" d="M143 287 Q220 267 297 287 L299 415 Q220 433 141 415 Z"><title>Tavan</title></path>
+                                    <path class="car-glass" d="M142 425 Q220 443 298 425 L315 475 Q220 502 125 475 Z"/>
+                                    <path class="car-panel" data-panel="trunk" data-panel-label="Bagaj kapağı" data-state="original" tabindex="0" role="button" aria-label="Bagaj kapağı: Orijinal" d="M124 485 Q220 513 316 485 L302 570 Q220 594 138 570 Z"><title>Bagaj kapağı</title></path>
+                                    <rect class="car-panel" data-panel="rear_bumper" data-panel-label="Arka tampon" data-state="original" tabindex="0" role="button" aria-label="Arka tampon: Orijinal" x="137" y="579" width="166" height="38" rx="14"><title>Arka tampon</title></rect>
+
+                                    <path class="car-panel" data-panel="left_front_fender" data-panel-label="Sol ön çamurluk" data-state="original" tabindex="0" role="button" aria-label="Sol ön çamurluk: Orijinal" d="M79 151 Q93 112 126 94 L112 220 L72 231 Z"><title>Sol ön çamurluk</title></path>
+                                    <path class="car-panel" data-panel="left_front_door" data-panel-label="Sol ön kapı" data-state="original" tabindex="0" role="button" aria-label="Sol ön kapı: Orijinal" d="M71 242 L111 231 L126 334 L69 334 Z"><title>Sol ön kapı</title></path>
+                                    <path class="car-panel" data-panel="left_rear_door" data-panel-label="Sol arka kapı" data-state="original" tabindex="0" role="button" aria-label="Sol arka kapı: Orijinal" d="M69 345 L126 345 L112 450 L72 439 Z"><title>Sol arka kapı</title></path>
+                                    <path class="car-panel" data-panel="left_rear_fender" data-panel-label="Sol arka çamurluk" data-state="original" tabindex="0" role="button" aria-label="Sol arka çamurluk: Orijinal" d="M72 450 L112 461 L128 580 Q94 560 79 520 Z"><title>Sol arka çamurluk</title></path>
+
+                                    <path class="car-panel" data-panel="right_front_fender" data-panel-label="Sağ ön çamurluk" data-state="original" tabindex="0" role="button" aria-label="Sağ ön çamurluk: Orijinal" d="M361 151 Q347 112 314 94 L328 220 L368 231 Z"><title>Sağ ön çamurluk</title></path>
+                                    <path class="car-panel" data-panel="right_front_door" data-panel-label="Sağ ön kapı" data-state="original" tabindex="0" role="button" aria-label="Sağ ön kapı: Orijinal" d="M369 242 L329 231 L314 334 L371 334 Z"><title>Sağ ön kapı</title></path>
+                                    <path class="car-panel" data-panel="right_rear_door" data-panel-label="Sağ arka kapı" data-state="original" tabindex="0" role="button" aria-label="Sağ arka kapı: Orijinal" d="M371 345 L314 345 L328 450 L368 439 Z"><title>Sağ arka kapı</title></path>
+                                    <path class="car-panel" data-panel="right_rear_fender" data-panel-label="Sağ arka çamurluk" data-state="original" tabindex="0" role="button" aria-label="Sağ arka çamurluk: Orijinal" d="M368 450 L328 461 L312 580 Q346 560 361 520 Z"><title>Sağ arka çamurluk</title></path>
+                                </svg>
+                                <span class="car-direction car-direction-rear">ARKA</span>
+                            </div>
+
+                            <aside class="condition-summary" aria-live="polite">
+                                <p class="condition-summary-label">Seçim özeti</p>
+                                <strong id="selectedPanelName">Parça seçmeye başlayın</strong>
+                                <div class="condition-counts">
+                                    <div><i class="state-local"></i><span>Lokal boyalı</span><b id="localPaintedCount">0</b></div>
+                                    <div><i class="state-painted"></i><span>Boyalı</span><b id="paintedCount">0</b></div>
+                                    <div><i class="state-replaced"></i><span>Değişen</span><b id="replacedCount">0</b></div>
+                                </div>
+                                <div class="condition-impact-preview">
+                                    <span>Tahmini kondisyon etkisi</span>
+                                    <strong id="conditionImpactPreview">%0,0</strong>
+                                    <small>Kesin oran ekspertiz ve onarım kalitesine göre değişebilir.</small>
+                                </div>
+                                <button type="button" class="condition-reset" id="resetConditionButton">Tüm parçaları orijinal yap</button>
+                            </aside>
+                        </div>
+                    </section>
+
+                    <aside class="valuation-disclaimer">
+                        <span class="disclaimer-mark" aria-hidden="true">i</span>
+                        <div>
+                            <strong>Değerleme kapsamı</strong>
+                            <p>Araç fiyatı, seçilen paket/donanımın veri setindeki standart özellikleri üzerinden değerlendirilir. Sonradan eklenen aksesuarlar, modifikasyonlar ve özel donanımlar hesaba katılmaz. Sonuç resmi ekspertiz veya bağlayıcı değerleme değil, istatistiksel bir tahmindir; alım-satım kararından önce Tramer, servis kaydı ve bağımsız ekspertiz doğrulaması yapılmalıdır. Uygulama, yalnızca bu tahmine dayanılarak verilen kararlardan doğan sonuçları üstlenmez.</p>
+                        </div>
+                    </aside>
 
                     <div class="primary-action">
                         <div class="action-copy">
@@ -188,7 +265,7 @@
                                 <strong>Ne zaman kullanmalısınız?</strong>
                                 <span>Piyasada bulduğunuz benzer ilanları doğrudan karşılaştırmak istediğinizde.</span>
                             </div>
-                            <p>En az 3 emsal girin. Her emsal için yalnızca fiyat ve yıl zorunludur.</p>
+                            <p>En az 3 emsal girin. Fiyat, yıl ve kilometre zorunludur; km farkı fiyat hesabında düzeltilir.</p>
                         </div>
                         <div class="comparables-toolbar">
                             <div class="toolbar-copy">
@@ -213,9 +290,9 @@
                                         <th>Araç / ilan</th>
                                         <th>Fiyat *</th>
                                         <th>Yıl *</th>
-                                        <th>Km</th>
+                                        <th>Km *</th>
                                         <th>Şehir</th>
-                                        <th>Hasar</th>
+                                        <th>Ağır hasarlı?</th>
                                         <th>Bağlantı</th>
                                         <th><span class="sr-only">İşlem</span></th>
                                     </tr>
@@ -281,14 +358,15 @@
                     <div class="detail-row"><span class="detail-label">Adil fiyat aralığı</span><span class="detail-value" id="marketRange">—</span></div>
                     <div class="detail-row"><span class="detail-label">Araç segmenti</span><span class="detail-value" id="marketSegment">—</span></div>
                     <div class="detail-row"><span class="detail-label">Segment medyanı</span><span class="detail-value" id="segmentMedian">—</span></div>
+                    <div class="detail-row"><span class="detail-label">Kilometre etkisi</span><span class="detail-value" id="kmAdjustment">—</span></div>
                     <div class="detail-row"><span class="detail-label">Güven skoru</span><span class="detail-value" id="trustScore">—</span></div>
                 </article>
 
                 <article class="panel result-card" id="damageCard">
                     <div class="result-card-heading">
                         <span class="result-kicker">Kondisyon etkisi</span>
-                        <h3>Hasar değerlendirmesi</h3>
-                        <p>Seçtiğiniz hasar seviyesinin tahmini fiyat etkisi.</p>
+                        <h3>Kaporta ve ağır hasar etkisi</h3>
+                        <p>İşaretlediğiniz parçaların fiyat aralığına tahmini etkisi.</p>
                     </div>
                     <div class="damage-meter" id="damageMeter"></div>
                     <div class="damage-label" id="damageLabel">—</div>

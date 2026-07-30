@@ -30,12 +30,134 @@ const comboEmptyMessages = {
     transmissionOptions: 'Vites seçenekleri araç seçiminize göre gösterilir.',
 };
 
+const TURKISH_CITIES = [
+    'Adana', 'Adıyaman', 'Afyonkarahisar', 'Ağrı', 'Aksaray', 'Amasya', 'Ankara',
+    'Antalya', 'Ardahan', 'Artvin', 'Aydın', 'Balıkesir', 'Bartın', 'Batman',
+    'Bayburt', 'Bilecik', 'Bingöl', 'Bitlis', 'Bolu', 'Burdur', 'Bursa', 'Çanakkale',
+    'Çankırı', 'Çorum', 'Denizli', 'Diyarbakır', 'Düzce', 'Edirne', 'Elazığ',
+    'Erzincan', 'Erzurum', 'Eskişehir', 'Gaziantep', 'Giresun', 'Gümüşhane',
+    'Hakkari', 'Hatay', 'Iğdır', 'Isparta', 'İstanbul', 'İzmir', 'Kahramanmaraş',
+    'Karabük', 'Karaman', 'Kars', 'Kastamonu', 'Kayseri', 'Kilis', 'Kırıkkale',
+    'Kırklareli', 'Kırşehir', 'Kocaeli', 'Konya', 'Kütahya', 'Malatya', 'Manisa',
+    'Mardin', 'Mersin', 'Muğla', 'Muş', 'Nevşehir', 'Niğde', 'Ordu', 'Osmaniye',
+    'Rize', 'Sakarya', 'Samsun', 'Siirt', 'Sinop', 'Sivas', 'Şanlıurfa', 'Şırnak',
+    'Tekirdağ', 'Tokat', 'Trabzon', 'Tunceli', 'Uşak', 'Van', 'Yalova', 'Yozgat',
+    'Zonguldak',
+];
+
+const BODY_PANEL_WEIGHTS = {
+    front_bumper: 0.50, hood: 1.00, roof: 1.40, trunk: 0.80, rear_bumper: 0.50,
+    left_front_fender: 0.75, left_front_door: 0.65, left_rear_door: 0.65,
+    left_rear_fender: 1.10, right_front_fender: 0.75, right_front_door: 0.65,
+    right_rear_door: 0.65, right_rear_fender: 1.10,
+};
+const BODY_STATE_PENALTIES = {
+    original: 0, local_painted: 0.003, painted: 0.007, replaced: 0.018,
+};
+const BODY_STATE_LABELS = {
+    original: 'Orijinal', local_painted: 'Lokal boyalı', painted: 'Boyalı', replaced: 'Değişen',
+};
+let activeConditionTool = 'painted';
+
 document.addEventListener('DOMContentLoaded', () => {
     initializeComboboxes();
+    populateCitySelect(document.getElementById('targetCity'));
+    initializeConditionSelector();
     for (let index = 0; index < 3; index += 1) addComparableRow();
     renderSavedAnalyses();
     initializeReferenceSelectors();
 });
+
+function populateCitySelect(select, selectedValue = '') {
+    select.replaceChildren();
+    const emptyOption = document.createElement('option');
+    emptyOption.value = '';
+    emptyOption.textContent = 'Şehir seçin';
+    select.appendChild(emptyOption);
+    TURKISH_CITIES.forEach(city => {
+        const option = document.createElement('option');
+        option.value = city;
+        option.textContent = city;
+        select.appendChild(option);
+    });
+    select.value = TURKISH_CITIES.includes(selectedValue) ? selectedValue : '';
+}
+
+function initializeConditionSelector() {
+    document.querySelectorAll('[data-condition-tool]').forEach(button => {
+        button.addEventListener('click', () => {
+            activeConditionTool = button.dataset.conditionTool;
+            document.querySelectorAll('[data-condition-tool]').forEach(item => {
+                item.classList.toggle('active', item === button);
+            });
+        });
+    });
+    document.querySelectorAll('.car-panel').forEach(panel => {
+        const applySelection = () => setPanelCondition(panel, activeConditionTool);
+        panel.addEventListener('click', applySelection);
+        panel.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                applySelection();
+            }
+        });
+    });
+    document.querySelectorAll('input[name="targetHeavyDamage"]').forEach(input => {
+        input.addEventListener('change', () => updateConditionSummary());
+    });
+    document.getElementById('resetConditionButton').addEventListener('click', resetBodyCondition);
+    updateConditionSummary();
+}
+
+function setPanelCondition(panel, state) {
+    panel.dataset.state = state;
+    const label = panel.dataset.panelLabel;
+    panel.setAttribute('aria-label', `${label}: ${BODY_STATE_LABELS[state]}`);
+    document.getElementById('selectedPanelName').textContent =
+        `${label} · ${BODY_STATE_LABELS[state]}`;
+    updateConditionSummary();
+}
+
+function resetBodyCondition() {
+    document.querySelectorAll('.car-panel').forEach(panel => {
+        panel.dataset.state = 'original';
+        panel.setAttribute('aria-label', `${panel.dataset.panelLabel}: Orijinal`);
+    });
+    document.getElementById('selectedPanelName').textContent = 'Tüm parçalar orijinal';
+    updateConditionSummary();
+}
+
+function readBodyCondition() {
+    return Object.fromEntries(
+        [...document.querySelectorAll('.car-panel')]
+            .map(panel => [panel.dataset.panel, panel.dataset.state || 'original'])
+    );
+}
+
+function hasHeavyDamage() {
+    return document.querySelector('input[name="targetHeavyDamage"]:checked')?.value === 'true';
+}
+
+function conditionPenalty(bodyCondition, heavyDamage) {
+    const panelPenalty = Object.entries(bodyCondition).reduce((total, [panel, state]) => (
+        total + (BODY_PANEL_WEIGHTS[panel] || 0) * (BODY_STATE_PENALTIES[state] || 0)
+    ), 0);
+    return Math.min(0.25, panelPenalty + (heavyDamage ? 0.12 : 0));
+}
+
+function updateConditionSummary() {
+    const conditions = readBodyCondition();
+    const counts = Object.values(conditions).reduce((result, state) => {
+        result[state] = (result[state] || 0) + 1;
+        return result;
+    }, {});
+    document.getElementById('localPaintedCount').textContent = counts.local_painted || 0;
+    document.getElementById('paintedCount').textContent = counts.painted || 0;
+    document.getElementById('replacedCount').textContent = counts.replaced || 0;
+    const penalty = conditionPenalty(conditions, hasHeavyDamage()) * 100;
+    document.getElementById('conditionImpactPreview').textContent =
+        penalty > 0 ? `-%${penalty.toLocaleString('tr-TR', { maximumFractionDigits: 1 })}` : '%0,0';
+}
 
 function normalizeCatalogValue(value) {
     return String(value ?? '')
@@ -314,14 +436,11 @@ function addComparableRow(data = {}) {
         <td data-label="Fiyat"><input class="comp-price" type="number" min="1" max="100000000" placeholder="1.550.000"></td>
         <td data-label="Yıl"><input class="comp-year" type="number" min="1950" max="2100" placeholder="2021"></td>
         <td data-label="Kilometre"><input class="comp-km" type="number" min="0" max="2000000" placeholder="52.000"></td>
-        <td data-label="Şehir"><input class="comp-city" maxlength="100" placeholder="İstanbul"></td>
-        <td data-label="Hasar">
-            <select class="comp-damage">
-                <option value="0">Hasarsız</option>
-                <option value="1">Çok hafif hasar</option>
-                <option value="2">Hafif hasar</option>
-                <option value="3">Orta hasar</option>
-                <option value="4">Ağır hasar</option>
+        <td data-label="Şehir"><select class="comp-city" aria-label="Emsal şehri"></select></td>
+        <td data-label="Ağır hasarlı?">
+            <select class="comp-heavy">
+                <option value="false">Hayır</option>
+                <option value="true">Evet</option>
             </select>
         </td>
         <td data-label="Bağlantı"><input class="comp-url" type="url" maxlength="2048" placeholder="İsteğe bağlı"></td>
@@ -331,8 +450,8 @@ function addComparableRow(data = {}) {
     row.querySelector('.comp-price').value = data.price || '';
     row.querySelector('.comp-year').value = data.year || '';
     row.querySelector('.comp-km').value = data.km ?? '';
-    row.querySelector('.comp-city').value = data.city || '';
-    row.querySelector('.comp-damage').value = String(data.damage_level ?? 0);
+    populateCitySelect(row.querySelector('.comp-city'), data.city || '');
+    row.querySelector('.comp-heavy').value = String(data.heavy_damage ?? data.damage_level >= 4);
     row.querySelector('.comp-url').value = data.reference_url || data.url || '';
     row.querySelector('.row-remove').addEventListener('click', () => {
         row.remove();
@@ -347,7 +466,11 @@ function addComparableRow(data = {}) {
 
 function updateComparableCount() {
     const validRows = [...document.querySelectorAll('#comparableRows tr')]
-        .filter(row => row.querySelector('.comp-price').value && row.querySelector('.comp-year').value);
+        .filter(row => (
+            row.querySelector('.comp-price').value
+            && row.querySelector('.comp-year').value
+            && row.querySelector('.comp-km').value
+        ));
     document.getElementById('comparableCount').textContent = `${validRows.length} emsal hazır`;
 }
 
@@ -362,16 +485,17 @@ function readComparableRows() {
         const referenceUrl = row.querySelector('.comp-url').value.trim();
         const hasAnyValue = title || price || year || km || city || referenceUrl;
         if (!hasAnyValue) continue;
-        if (!price || !year) {
-            throw new Error(`${index + 1}. emsal satırında fiyat ve yıl zorunludur.`);
+        if (!price || !year || !km) {
+            throw new Error(`${index + 1}. emsal satırında fiyat, yıl ve kilometre zorunludur.`);
         }
         comparables.push({
             title: title || null,
             price: Number(price),
             year: Number(year),
-            km: km ? Number(km) : null,
+            km: Number(km),
             city: city || null,
-            damage_level: Number(row.querySelector('.comp-damage').value),
+            heavy_damage: row.querySelector('.comp-heavy').value === 'true',
+            damage_level: 0,
             reference_url: referenceUrl || null,
         });
     }
@@ -390,7 +514,9 @@ function readTargetVehicle() {
         city: optionalValue('targetCity'),
         fuel_type: document.getElementById('targetFuel').value || null,
         transmission: document.getElementById('targetTransmission').value || null,
-        damage_level: Number(document.getElementById('targetDamage').value),
+        heavy_damage: hasHeavyDamage(),
+        body_condition: readBodyCondition(),
+        damage_level: 0,
         reference_url: optionalValue('targetReferenceUrl'),
     };
 }
@@ -525,7 +651,8 @@ function apiErrorMessage(body, status) {
         const fieldLabels = {
             brand: 'Marka', model: 'Model', package: 'Paket', year: 'Yıl', km: 'Kilometre',
             price: 'İstenen fiyat', city: 'Şehir', fuel_type: 'Yakıt', transmission: 'Vites',
-            damage_level: 'Hasar seviyesi', reference_url: 'Referans linki', comparables: 'Emsaller',
+            heavy_damage: 'Ağır hasar kaydı', body_condition: 'Kaporta durumu',
+            damage_level: 'Hasar durumu', reference_url: 'Referans linki', comparables: 'Emsaller',
         };
         const typeMessages = {
             missing: 'zorunludur', greater_than: 'sıfırdan büyük olmalıdır',
@@ -557,6 +684,8 @@ function fillDemoData() {
     });
     document.getElementById('targetFuel').value = 'Benzin';
     document.getElementById('targetTransmission').value = 'Otomatik';
+    document.querySelector('input[name="targetHeavyDamage"][value="false"]').checked = true;
+    resetBodyCondition();
     const samples = [
         { title: 'BMW 320i Emsal 1', price: 1550000, year: 2021, km: 52000, city: 'İstanbul' },
         { title: 'BMW 320i Emsal 2', price: 1620000, year: 2022, km: 38000, city: 'Ankara' },
@@ -611,24 +740,26 @@ async function importComparableCsv(input) {
         const aliases = {
             title: ['title', 'başlık', 'baslik'], price: ['price', 'fiyat'], year: ['year', 'yıl', 'yil'],
             km: ['km', 'kilometre'], city: ['city', 'şehir', 'sehir'],
-            damage_level: ['damagelevel', 'hasar', 'hasarseviyesi'],
+            heavy_damage: ['heavydamage', 'agirhasar', 'ağırhasar', 'agirhasarli', 'ağırhasarlı'],
             reference_url: ['referenceurl', 'url', 'link', 'referanslinki'],
         };
         const columnIndex = key => headers.findIndex(header => aliases[key].includes(header));
-        if (columnIndex('price') < 0 || columnIndex('year') < 0) {
-            throw new Error('CSV içinde fiyat/price ve yıl/year sütunları bulunmalıdır.');
+        if (columnIndex('price') < 0 || columnIndex('year') < 0 || columnIndex('km') < 0) {
+            throw new Error('CSV içinde fiyat/price, yıl/year ve km/kilometre sütunları bulunmalıdır.');
         }
         const rows = lines.slice(1).map(line => {
             const cells = parseCsvLine(line, delimiter);
             const cell = key => cells[columnIndex(key)] || '';
+            const kmValue = cell('km').replace(/[^0-9]/g, '');
             return {
                 title: cell('title'), price: Number(cell('price').replace(/[^0-9]/g, '')),
                 year: Number(cell('year').replace(/[^0-9]/g, '')),
-                km: cell('km') ? Number(cell('km').replace(/[^0-9]/g, '')) : null,
-                city: cell('city'), damage_level: Number(cell('damage_level') || 0),
+                km: kmValue ? Number(kmValue) : null,
+                city: cell('city'),
+                heavy_damage: ['1', 'true', 'evet', 'yes'].includes(normalizeCatalogValue(cell('heavy_damage'))),
                 reference_url: cell('reference_url'),
             };
-        }).filter(row => row.price && row.year);
+        }).filter(row => row.price && row.year && row.km !== null);
         if (!rows.length) throw new Error('CSV içinde kullanılabilir emsal bulunamadı.');
         document.getElementById('comparableRows').innerHTML = '';
         rows.slice(0, 50).forEach(addComparableRow);
@@ -642,7 +773,7 @@ async function importComparableCsv(input) {
 }
 
 function downloadCsvTemplate() {
-    const csv = 'title,price,year,km,city,damage_level,reference_url\nBMW 320i Emsal,1550000,2021,52000,İstanbul,0,\n';
+    const csv = 'title,price,year,km,city,heavy_damage,reference_url\nBMW 320i Emsal,1550000,2021,52000,İstanbul,hayır,\n';
     const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = blobUrl;
@@ -657,7 +788,7 @@ function renderResults(data) {
     renderListingDetails(listing);
     renderVerdict(listing, data.valuation || {});
     renderMarketSummary(data.market_context || {}, data.valuation || {});
-    renderDamage(listing.damage_level ?? 0, data.valuation || {});
+    renderDamage(listing, data.valuation || {});
     renderAlternatives(data.same_vehicle_alternatives || []);
     renderMarketRecommendations(data.cross_vehicle_alternatives || []);
     const isOfflineReference = data.valuation?.method === 'offline_reference_median';
@@ -678,7 +809,9 @@ function renderListingDetails(listing) {
         ['İstenen fiyat', formatPrice(listing.price)], ['Yıl', listing.year || '—'],
         ['Kilometre', listing.km !== null ? `${formatNumber(listing.km)} km` : '—'],
         ['Yakıt', listing.fuel_type || '—'], ['Vites', listing.transmission || '—'],
-        ['Şehir', listing.city || '—'], ['Veri yöntemi', listing.seller_type || 'Manuel giriş'],
+        ['Şehir', listing.city || '—'],
+        ['Ağır hasar kaydı', listing.heavy_damage ? 'Evet' : 'Hayır'],
+        ['Veri yöntemi', listing.seller_type || 'Manuel giriş'],
     ];
     document.getElementById('listingDetails').innerHTML = fields.map(([label, value]) => `
         <div class="detail-row"><span class="detail-label">${escapeHtml(label)}</span><span class="detail-value">${escapeHtml(value)}</span></div>
@@ -701,7 +834,7 @@ function renderVerdict(listing, valuation) {
     const deviation = Number(valuation.deviation_pct || 0);
     const explanations = (valuation.explanation_tr || []).map(escapeHtml).join(' · ');
     document.getElementById('verdictConfidence').innerHTML = `
-        Hasara göre adil değer: <strong>${formatPrice(valuation.predicted_price)}</strong>
+        Km ve kondisyona göre adil değer: <strong>${formatPrice(valuation.predicted_price)}</strong>
         &nbsp;|&nbsp; Sapma: <strong>${deviation > 0 ? '+' : ''}${deviation.toFixed(1)}%</strong>
         <div class="explanation-list">${explanations}</div>
     `;
@@ -731,24 +864,32 @@ function renderMarketSummary(context, valuation) {
     document.getElementById('segmentMedian').textContent = context.segment_median_price
         ? `${formatPrice(context.segment_median_price)} (${formatNumber(context.segment_listing_count)} kayıt)`
         : '—';
+    const kmAdjustment = Number(valuation.km_adjustment_pct_per_10k || 0);
+    document.getElementById('kmAdjustment').textContent = kmAdjustment < 0
+        ? `Her 10.000 km için %${Math.abs(kmAdjustment).toLocaleString('tr-TR')} düşüş`
+        : 'Güvenilir eğri oluşmadı';
     document.getElementById('trustScore').textContent = `${Math.round((valuation.confidence || 0) * 100)}%`;
 }
 
-function renderDamage(level, valuation = {}) {
-    const labels = ['Hasarsız', 'Çok Hafif', 'Hafif Hasar', 'Orta Hasar', 'Ağır Hasar'];
-    const colors = ['level-0', 'level-1', 'level-2', 'level-3', 'level-4'];
-    document.getElementById('damageMeter').innerHTML = Array.from({ length: 5 }, (_, index) =>
-        `<div class="bar ${index <= level ? `active ${colors[index]}` : ''}"></div>`
-    ).join('');
+function renderDamage(listing, valuation = {}) {
+    const conditions = listing.body_condition || {};
+    const counts = Object.values(conditions).reduce((result, state) => {
+        result[state] = (result[state] || 0) + 1;
+        return result;
+    }, {});
+    document.getElementById('damageMeter').innerHTML = `
+        <div class="result-condition-chip local"><i></i><span>Lokal boyalı</span><b>${counts.local_painted || 0}</b></div>
+        <div class="result-condition-chip painted"><i></i><span>Boyalı</span><b>${counts.painted || 0}</b></div>
+        <div class="result-condition-chip replaced"><i></i><span>Değişen</span><b>${counts.replaced || 0}</b></div>`;
     const label = document.getElementById('damageLabel');
-    label.textContent = labels[level] || 'Bilinmiyor';
-    label.style.color = level === 0 ? 'var(--green)' : level <= 2 ? 'var(--yellow)' : 'var(--red)';
+    label.textContent = `Ağır hasar kaydı: ${listing.heavy_damage ? 'Evet' : 'Hayır'}`;
+    label.style.color = listing.heavy_damage ? 'var(--red)' : 'var(--green)';
     const impact = document.getElementById('damagePriceImpact');
     const adjustment = Number(valuation.damage_adjustment_pct || 0);
-    if (level > 0 && valuation.undamaged_predicted_price) {
-        impact.textContent = `Hasarsız eşdeğer ${formatPrice(valuation.undamaged_predicted_price)}; seçilen hasar seviyesi adil değeri yaklaşık %${Math.abs(adjustment).toFixed(1)} düşürdü.`;
+    if (adjustment < 0 && valuation.undamaged_predicted_price) {
+        impact.textContent = `Orijinal kaportalı ve ağır hasar kayıtsız eşdeğer ${formatPrice(valuation.undamaged_predicted_price)}; seçilen kondisyon adil değeri yaklaşık %${Math.abs(adjustment).toFixed(1)} düşürdü.`;
     } else {
-        impact.textContent = 'Hasar kaynaklı fiyat indirimi uygulanmadı.';
+        impact.textContent = 'Kaporta veya ağır hasar kaynaklı fiyat indirimi uygulanmadı.';
     }
 }
 

@@ -12,6 +12,8 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from kazikmi.ml.vehicle_condition import BODY_PANEL_KEYS
+
 # ── Request Schemas ──────────────────────────────────────────
 
 class AnalyzeRequest(BaseModel):
@@ -44,6 +46,11 @@ class ManualVehicleInput(BaseModel):
     city: str | None = Field(default=None, max_length=100)
     fuel_type: str | None = Field(default=None, max_length=30)
     transmission: str | None = Field(default=None, max_length=30)
+    heavy_damage: bool = False
+    body_condition: dict[
+        str, Literal["original", "local_painted", "painted", "replaced"]
+    ] = Field(default_factory=dict)
+    # Retained for older local clients and imported reference records.
     damage_level: int = Field(default=0, ge=0, le=4)
     reference_url: str | None = Field(default=None, max_length=2048)
 
@@ -65,6 +72,17 @@ class ManualVehicleInput(BaseModel):
     def validate_reference_url(cls, value: str | None) -> str | None:
         return _validate_reference_url(value)
 
+    @field_validator("body_condition")
+    @classmethod
+    def validate_body_condition(
+        cls,
+        value: dict[str, str],
+    ) -> dict[str, str]:
+        unknown = sorted(set(value) - BODY_PANEL_KEYS)
+        if unknown:
+            raise ValueError(f"Bilinmeyen kaporta parçaları: {', '.join(unknown)}")
+        return value
+
 
 class ManualComparableInput(BaseModel):
     """One comparable listing copied manually by the user."""
@@ -72,8 +90,9 @@ class ManualComparableInput(BaseModel):
     title: str | None = Field(default=None, max_length=250)
     price: int = Field(gt=0, le=100_000_000)
     year: int = Field(ge=1950, le=2100)
-    km: int | None = Field(default=None, ge=0, le=2_000_000)
+    km: int = Field(ge=0, le=2_000_000)
     city: str | None = Field(default=None, max_length=100)
+    heavy_damage: bool = False
     damage_level: int = Field(default=0, ge=0, le=4)
     reference_url: str | None = Field(default=None, max_length=2048)
 
@@ -153,6 +172,8 @@ class ListingDetail(BaseModel):
     price: int
     city: str | None = None
     district: str | None = None
+    heavy_damage: bool = False
+    body_condition: dict[str, str] = Field(default_factory=dict)
     damage_level: int = 0
     seller_type: str | None = None
     status: str = "active"
@@ -172,6 +193,7 @@ class ValuationResult(BaseModel):
     upper_bound: int
     undamaged_predicted_price: int | None = None
     damage_adjustment_pct: float = 0.0
+    km_adjustment_pct_per_10k: float = 0.0
     suspicious_price_threshold: int | None = None
     risk_level: Literal["normal", "caution", "high"] = "normal"
     risk_flags: list[str] = Field(default_factory=list)

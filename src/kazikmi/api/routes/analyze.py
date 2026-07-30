@@ -32,6 +32,7 @@ from kazikmi.ml.reference_market import (
     get_reference_options,
     validate_reference_vehicle,
 )
+from kazikmi.ml.vehicle_condition import effective_damage_level
 from kazikmi.models.operations import AnalysisEvent
 from kazikmi.recommendation.offline_market import (
     OfflineMarketRecommendations,
@@ -62,6 +63,16 @@ def _vehicle_input(item) -> ManualVehicle:
         year=item.year,
         km=item.km,
         damage_level=item.damage_level,
+        heavy_damage=getattr(item, "heavy_damage", False),
+        body_condition=getattr(item, "body_condition", None),
+    )
+
+
+def _effective_damage_level(item) -> int:
+    return effective_damage_level(
+        getattr(item, "heavy_damage", False),
+        getattr(item, "body_condition", None),
+        legacy_level=item.damage_level,
     )
 
 
@@ -81,7 +92,7 @@ def _catalog_validated_target(target: ManualVehicleInput) -> ManualVehicleInput:
                 km=target.km,
                 fuel_type=target.fuel_type,
                 transmission=target.transmission,
-                damage_level=target.damage_level,
+                damage_level=_effective_damage_level(target),
             ),
             minimum_group_size=settings.min_peers,
         )
@@ -105,8 +116,8 @@ def _comparable_similarity(
     comparable: ManualComparableInput,
 ) -> tuple[float, dict[str, float | int]]:
     year_gap = abs(comparable.year - target.year)
-    km_gap = abs(comparable.km - target.km) if comparable.km is not None else 150_000
-    damage_gap = abs(comparable.damage_level - target.damage_level)
+    km_gap = abs(comparable.km - target.km)
+    damage_gap = abs(_effective_damage_level(comparable) - _effective_damage_level(target))
     year_score = max(0.0, 1.0 - year_gap / 5)
     km_score = max(0.0, 1.0 - km_gap / 150_000)
     damage_score = max(0.0, 1.0 - damage_gap / 4)
@@ -128,7 +139,7 @@ def _market_recommendations(target: ManualVehicleInput) -> OfflineMarketRecommen
             year=target.year,
             km=target.km,
             price=target.price,
-            damage_level=target.damage_level,
+            damage_level=_effective_damage_level(target),
         ),
     )
 
@@ -174,11 +185,14 @@ def _build_manual_response(
     confidence_cap: float | None = None,
     display_comparables: list[ManualComparableInput] | None = None,
     market_recommendations: OfflineMarketRecommendations | None = None,
+    normalize_comparable_km: bool = True,
+    km_adjustment_pct_per_10k: float | None = None,
 ) -> AnalysisResponse:
     target = request.target
     decision = valuate_manual_comparables(
         _vehicle_input(target),
         [_vehicle_input(item) for item in request.comparables],
+        normalize_km=normalize_comparable_km,
     )
 
     title_parts = [target.brand, target.model, target.package, str(target.year)]
@@ -198,7 +212,9 @@ def _build_manual_response(
         transmission=target.transmission,
         price=target.price,
         city=target.city,
-        damage_level=target.damage_level,
+        heavy_damage=target.heavy_damage,
+        body_condition=target.body_condition,
+        damage_level=_effective_damage_level(target),
         seller_type=seller_type,
         quality_score=decision.confidence,
     )
@@ -265,6 +281,11 @@ def _build_manual_response(
         upper_bound=decision.upper_bound,
         undamaged_predicted_price=decision.undamaged_predicted_price,
         damage_adjustment_pct=decision.damage_adjustment_pct,
+        km_adjustment_pct_per_10k=(
+            decision.km_adjustment_pct_per_10k
+            if km_adjustment_pct_per_10k is None
+            else km_adjustment_pct_per_10k
+        ),
         suspicious_price_threshold=decision.suspicious_price_threshold,
         risk_level=decision.risk_level,
         risk_flags=list(decision.risk_flags),
@@ -363,7 +384,7 @@ async def analyze_offline_reference(
                 km=target.km,
                 fuel_type=target.fuel_type,
                 transmission=target.transmission,
-                damage_level=target.damage_level,
+                damage_level=_effective_damage_level(target),
             ),
             min_peers=settings.min_peers,
             max_peers=settings.max_peers,
@@ -408,6 +429,8 @@ async def analyze_offline_reference(
         confidence_cap=round(confidence_cap, 2),
         display_comparables=display_comparables,
         market_recommendations=_market_recommendations(target),
+        normalize_comparable_km=False,
+        km_adjustment_pct_per_10k=match.km_adjustment_pct_per_10k,
         extra_explanations=[
             f"{matched_name} için {match.pool_size} aday içinden en yakın {len(match.peers)} kayıt seçildi",
             f"Referans dönemi {match.reference_period}; fiyatlar canlı ilan değil, 2026 tahmin verisidir",
