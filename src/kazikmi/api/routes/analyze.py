@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 from uuid import uuid4
 
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kazikmi.api.schemas import (
@@ -43,6 +45,7 @@ from kazikmi.recommendation.segment_map import get_segment, get_segment_label
 
 router = APIRouter()
 VISITOR_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+logger = structlog.get_logger()
 
 
 @router.post("/analyze", status_code=410)
@@ -338,8 +341,17 @@ async def _record_analysis(
         valuation_method=response.valuation.method,
         peer_count=response.market_context.peer_count,
     )
-    session.add(event)
-    await session.flush()
+    try:
+        session.add(event)
+        await session.flush()
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        logger.warning(
+            "analysis.persistence_skipped",
+            error=str(exc),
+            external_id=response.listing.external_id,
+        )
+        return response
     response.analysis_id = event.id
     return response
 
@@ -489,20 +501,20 @@ async def demo_analysis() -> AnalysisResponse:
                 "brand": "BMW",
                 "model": "3 Serisi",
                 "package": "320i Sport Line",
-                "year": 2021,
-                "km": 45_000,
-                "price": 1_500_000,
+            "year": 2021,
+            "km": 45_000,
+            "price": 3_200_000,
                 "city": "İstanbul",
                 "fuel_type": "Benzin",
                 "transmission": "Otomatik",
                 "damage_level": 0,
             },
             "comparables": [
-                {"title": "BMW 320i Emsal 1", "price": 1_550_000, "year": 2021, "km": 52_000, "city": "İstanbul"},
-                {"title": "BMW 320i Emsal 2", "price": 1_620_000, "year": 2022, "km": 38_000, "city": "Ankara"},
-                {"title": "BMW 320i Emsal 3", "price": 1_580_000, "year": 2021, "km": 47_000, "city": "İzmir"},
-                {"title": "BMW 320i Emsal 4", "price": 1_675_000, "year": 2022, "km": 30_000, "city": "İstanbul"},
-                {"title": "BMW 320i Emsal 5", "price": 1_590_000, "year": 2020, "km": 61_000, "city": "Bursa"},
+                {"title": "BMW 320i Emsal 1", "price": 2_819_000, "year": 2021, "km": 76_500, "city": "İstanbul"},
+                {"title": "BMW 320i Emsal 2", "price": 2_679_900, "year": 2021, "km": 65_000, "city": "İstanbul"},
+                {"title": "BMW 320i Emsal 3", "price": 3_058_000, "year": 2022, "km": 88_000, "city": "İstanbul"},
+                {"title": "BMW 320i Emsal 4", "price": 3_249_000, "year": 2023, "km": 50_000, "city": "İstanbul"},
+                {"title": "BMW 320i Emsal 5", "price": 2_870_000, "year": 2021, "km": 30_000, "city": "İstanbul"},
             ],
         }
     )

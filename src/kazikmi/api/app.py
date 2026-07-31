@@ -95,3 +95,9 @@ app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 async def serve_frontend():
     """Serve the main frontend page."""
     return FileResponse(str(FRONTEND_DIR / "index.html"))
+
+
+@app.get("/promo", include_in_schema=False)
+async def serve_promo():
+    """Serve the self-playing MVP product demo preview."""
+    return FileResponse(str(FRONTEND_DIR / "promo.html"))

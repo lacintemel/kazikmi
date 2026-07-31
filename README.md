@@ -83,6 +83,21 @@ API dokümanı: `http://localhost:8000/docs`
 
 Yerel MVP için Celery worker ve Beat başlatılmaz.
 
+## Tanıtım videosunu dışa aktarma
+
+Sunucu açmadan 45 saniyelik temiz tanıtımı 1920×1080, 30 FPS ve sessiz olarak
+dışa aktarmak için:
+
+```bash
+./scripts/export_promo.command
+```
+
+Araç fotoğrafları yükleneceği için işlem sırasında internet bağlantısı gerekir.
+Deterministik kare render'ı tamamlandığında
+`exports/kazikmi-mvp-tanitim-1080p.webm` oluşturulur ve Finder'da gösterilir.
+WebM dosyası CapCut Desktop'a doğrudan eklenebilir; seslendirme ve müzikten sonra
+CapCut üzerinden MP4 olarak dışa aktarılabilir.
+
 ## Kullanım
 
 1. Uygulamayı açın.
@@ -102,7 +117,7 @@ Arayüzden indirilebilen şablon şu sütunları kullanır:
 
 ```csv
 title,price,year,km,city,damage_level,reference_url
-BMW 320i Emsal,1550000,2021,52000,İstanbul,0,
+BMW 320i Emsal,2819000,2021,76500,İstanbul,0,
 ```
 
 `price` ve `year` zorunludur. En fazla 50 emsal kabul edilir. Virgül veya noktalı
@@ -119,12 +134,12 @@ curl -X POST http://localhost:8000/api/v1/manual-analysis \
       "model": "3 Serisi",
       "year": 2021,
       "km": 45000,
-      "price": 1500000
+      "price": 3200000
     },
     "comparables": [
-      {"price": 1550000, "year": 2021, "km": 52000},
-      {"price": 1620000, "year": 2022, "km": 38000},
-      {"price": 1580000, "year": 2021, "km": 47000}
+      {"price": 2819000, "year": 2021, "km": 76500},
+      {"price": 3058000, "year": 2022, "km": 88000},
+      {"price": 3249000, "year": 2023, "km": 50000}
     ]
   }'
 ```
