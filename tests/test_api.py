@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import SQLAlchemyError
 
 from kazikmi.api.app import app
 from kazikmi.config import get_settings
@@ -166,6 +167,57 @@ def test_manual_analysis_returns_comparable_median_without_external_access(tmp_p
     assert typo_response.status_code == 404
     assert "Yakın seçenekler: BMW" in typo_response.json()["detail"]
     assert missing_km_response.status_code == 422
+
+
+def test_reference_analysis_still_works_when_database_is_unavailable(tmp_path: Path):
+    class UnavailableSession:
+        rolled_back = False
+
+        def add(self, _event):
+            return None
+
+        async def flush(self):
+            raise SQLAlchemyError("database unavailable")
+
+        async def rollback(self):
+            self.rolled_back = True
+
+    unavailable_session = UnavailableSession()
+
+    async def unavailable_database_session():
+        yield unavailable_session
+
+    catalog_path = tmp_path / "reference.csv.gz"
+    _write_catalog(catalog_path)
+    load_reference_market.cache_clear()
+    settings = get_settings().reference_data
+    original_path = settings.path
+    settings.path = catalog_path
+    app.dependency_overrides[get_session] = unavailable_database_session
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/api/v1/reference-analysis",
+                json={
+                    "target": {
+                        "brand": "BMW",
+                        "model": "3 Serisi",
+                        "package": "320i Sport Line",
+                        "year": 2021,
+                        "km": 45_000,
+                        "price": 3_200_000,
+                        "fuel_type": "Benzin",
+                        "transmission": "Otomatik",
+                    }
+                },
+            )
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+        settings.path = original_path
+
+    assert response.status_code == 200
+    assert response.json()["analysis_id"] is None
+    assert unavailable_session.rolled_back is True
 
 
 def test_openapi_contains_product_and_admin_routes():

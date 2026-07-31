@@ -458,7 +458,7 @@ function addComparableRow(data = {}) {
     const row = document.createElement('tr');
     row.innerHTML = `
         <td data-label="Araç / ilan"><input class="comp-title" maxlength="250" placeholder="Örn. Corolla Dream"></td>
-        <td data-label="Fiyat"><input class="comp-price" type="number" min="1" max="100000000" placeholder="1.550.000"></td>
+        <td data-label="Fiyat"><input class="comp-price" type="number" min="1" max="100000000" placeholder="2.819.000"></td>
         <td data-label="Yıl"><input class="comp-year" type="number" min="1950" max="2100" placeholder="2021"></td>
         <td data-label="Kilometre"><input class="comp-km" type="number" min="0" max="2000000" placeholder="52.000"></td>
         <td data-label="Şehir"><select class="comp-city" aria-label="Emsal şehri"></select></td>
@@ -702,7 +702,7 @@ function apiErrorMessage(body, status) {
 function fillDemoData() {
     const target = {
         targetBrand: 'BMW', targetModel: '3 Serisi', targetPackage: '320i Sport Line',
-        targetYear: 2021, targetKm: 45000, targetPrice: 1500000, targetCity: 'İstanbul',
+        targetYear: 2021, targetKm: 45000, targetPrice: 3200000, targetCity: 'İstanbul',
     };
     Object.entries(target).forEach(([id, value]) => {
         document.getElementById(id).value = value;
@@ -712,11 +712,11 @@ function fillDemoData() {
     document.querySelector('input[name="targetHeavyDamage"][value="false"]').checked = true;
     resetBodyCondition();
     const samples = [
-        { title: 'BMW 320i Emsal 1', price: 1550000, year: 2021, km: 52000, city: 'İstanbul' },
-        { title: 'BMW 320i Emsal 2', price: 1620000, year: 2022, km: 38000, city: 'Ankara' },
-        { title: 'BMW 320i Emsal 3', price: 1580000, year: 2021, km: 47000, city: 'İzmir' },
-        { title: 'BMW 320i Emsal 4', price: 1675000, year: 2022, km: 30000, city: 'İstanbul' },
-        { title: 'BMW 320i Emsal 5', price: 1590000, year: 2020, km: 61000, city: 'Bursa' },
+        { title: 'BMW 320i Emsal 1', price: 2819000, year: 2021, km: 76500, city: 'İstanbul' },
+        { title: 'BMW 320i Emsal 2', price: 2679900, year: 2021, km: 65000, city: 'İstanbul' },
+        { title: 'BMW 320i Emsal 3', price: 3058000, year: 2022, km: 88000, city: 'İstanbul' },
+        { title: 'BMW 320i Emsal 4', price: 3249000, year: 2023, km: 50000, city: 'İstanbul' },
+        { title: 'BMW 320i Emsal 5', price: 2870000, year: 2021, km: 30000, city: 'İstanbul' },
     ];
     document.getElementById('comparableRows').innerHTML = '';
     samples.forEach(addComparableRow);
@@ -798,7 +798,7 @@ async function importComparableCsv(input) {
 }
 
 function downloadCsvTemplate() {
-    const csv = 'title,price,year,km,city,heavy_damage,reference_url\nBMW 320i Emsal,1550000,2021,52000,İstanbul,hayır,\n';
+    const csv = 'title,price,year,km,city,heavy_damage,reference_url\nBMW 320i Emsal,2819000,2021,76500,İstanbul,hayır,\n';
     const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = blobUrl;

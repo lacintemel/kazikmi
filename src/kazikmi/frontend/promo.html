@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1d252b">
+    <title>Kazık mı? — MVP Tanıtım Ön İzlemesi</title>
+    <link rel="stylesheet" href="/static/css/promo.css?v=20260731-6">
+</head>
+<body>
+    <main class="promo-shell">
+        <div class="preview-toolbar" aria-label="Ön izleme kontrolleri">
+            <div>
+                <span class="preview-dot"></span>
+                <strong>MVP TANITIMI</strong>
+                <small>45 saniye · sessiz ön izleme</small>
+            </div>
+            <div class="preview-actions">
+                <button type="button" id="playPauseButton">Duraklat</button>
+                <button type="button" id="replayButton">Baştan oynat</button>
+                <button type="button" id="fullscreenButton">Tam ekran</button>
+            </div>
+        </div>
+
+        <div class="promo-stage playing" id="promoStage" aria-label="Kazık mı? tanıtım videosu ön izlemesi">
+            <div class="ambient ambient-a"></div>
+            <div class="ambient ambient-b"></div>
+            <div class="ambient ambient-c"></div>
+            <div class="paper-grid"></div>
+            <div class="corner-label"><span>KAZIK MI?</span><i></i><span>MVP / 2026</span></div>
+
+            <section class="promo-scene scene-one" aria-label="Problem">
+                <div class="listing-cloud" aria-hidden="true">
+                    <article class="float-card listing-one"><small>2021 · 45.000 km</small><strong>₺3.200.000</strong><span>İstanbul</span></article>
+                    <article class="float-card listing-two"><small>2021 · 76.500 km</small><strong>₺2.819.000</strong><span>İstanbul</span></article>
+                    <article class="float-card listing-three"><small>2022 · 41.000 km</small><strong>₺3.202.000</strong><span>Ankara</span></article>
+                    <article class="float-card listing-four"><small>2021 · 65.000 km</small><strong>₺2.679.900</strong><span>İstanbul</span></article>
+                </div>
+                <div class="hook-copy reveal">
+                    <span class="scene-kicker">ARAÇ ALIRKEN</span>
+                    <h1>Ucuz görünen her ilan<br><em>gerçekten fırsat mı?</em></h1>
+                    <p>Fiyat tek başına hiçbir şey söylemez.</p>
+                </div>
+            </section>
+
+            <section class="promo-scene scene-two" aria-label="Araç bilgileri">
+                <div class="scene-callout reveal">
+                    <span>01</span>
+                    <div><small>ARACI TANIMLA</small><strong>Detayları seç.</strong></div>
+                </div>
+                <article class="demo-window vehicle-window reveal">
+                    <header class="window-bar">
+                        <div class="window-dots"><i></i><i></i><i></i></div>
+                        <strong>Kazık mı? / İlan bilgileri</strong>
+                        <span>Yerel veri</span>
+                    </header>
+                    <div class="vehicle-form">
+                        <label class="field-brand"><small>MARKA</small><b><span class="form-placeholder">Marka seçin</span><span class="form-selection">BMW</span></b><i>⌄</i></label>
+                        <label class="field-series"><small>SERİ / MODEL</small><b><span class="form-placeholder">Seri seçin</span><span class="form-selection">3 Serisi</span></b><i>⌄</i></label>
+                        <label class="field-package"><small>PAKET</small><b><span class="form-placeholder">Paket seçin</span><span class="form-selection">320i Sport Line</span></b><i>⌄</i></label>
+                        <label class="field-year"><small>MODEL YILI</small><b><span class="form-placeholder">Yıl seçin</span><span class="form-selection">2021</span></b><i>⌄</i></label>
+                        <label class="field-km"><small>KİLOMETRE</small><b><span class="form-placeholder">Kilometre yazın</span><span class="form-selection typed-value">45.000 km</span></b></label>
+                        <label class="field-price"><small>İLAN FİYATI</small><b><span class="form-placeholder">Fiyatı yazın</span><span class="form-selection typed-value">₺3.200.000</span></b></label>
+                    </div>
+                    <div class="fake-dropdown dropdown-brand"><span>Audi</span><strong>BMW</strong><span>Citroën</span></div>
+                    <div class="fake-dropdown dropdown-series"><span>1 Serisi</span><strong>3 Serisi</strong><span>4 Serisi</span></div>
+                    <div class="fake-dropdown dropdown-package"><span>318i Sport Line</span><strong>320i Sport Line</strong><span>320d xDrive</span></div>
+                    <div class="fake-dropdown dropdown-year"><span>2020</span><strong>2021</strong><span>2022</span></div>
+                    <footer><span>6 bilgiyle piyasa karşılaştırması</span><b>DEVAM →</b></footer>
+                    <div class="motion-cursor cursor-form" aria-hidden="true"><i></i></div>
+                </article>
+            </section>
+
+            <section class="promo-scene scene-three" aria-label="Kaporta seçimi">
+                <div class="scene-callout reveal">
+                    <span>02</span>
+                    <div><small>KONDİSYONU İŞARETLE</small><strong>Her parça ayrı hesaplansın.</strong></div>
+                </div>
+                <article class="demo-window condition-window reveal">
+                    <header class="window-bar">
+                        <div class="window-dots"><i></i><i></i><i></i></div>
+                        <strong>Kaporta durumu</strong>
+                        <span>Ağır hasar: Hayır</span>
+                    </header>
+                    <div class="condition-demo">
+                        <div class="mini-palette">
+                            <span><i class="swatch-original"></i>Orijinal</span>
+                            <span class="palette-local"><i class="swatch-local"></i>Lokal boyalı</span>
+                            <span><i class="swatch-painted"></i>Boyalı</span>
+                            <span class="palette-replaced"><i class="swatch-replaced"></i>Değişen</span>
+                        </div>
+                        <div class="mini-car-wrap">
+                            <span class="mini-front">ÖN</span>
+                            <svg class="mini-car" viewBox="0 0 240 390" role="img" aria-label="Parça bazlı kaporta şeması">
+                                <g class="mini-underlay"><path d="M82 45Q120 30 158 45L174 127 165 281Q154 333 120 354Q86 333 75 281L66 127Z"/><circle cx="38" cy="110" r="14"/><circle cx="202" cy="110" r="14"/><circle cx="38" cy="285" r="14"/><circle cx="202" cy="285" r="14"/></g>
+                                <rect class="mini-part part-bumper" x="83" y="19" width="74" height="23" rx="6"/>
+                                <path class="mini-part" d="M85 51Q120 40 155 51L164 116Q120 103 76 116Z"/>
+                                <path class="mini-glass" d="M77 122Q120 110 163 122L153 159Q120 149 87 159Z"/>
+                                <path class="mini-part" d="M88 165Q120 155 152 165L153 233Q120 243 87 233Z"/>
+                                <path class="mini-glass" d="M87 240Q120 250 153 240L161 270Q120 283 79 270Z"/>
+                                <path class="mini-part" d="M79 277Q120 290 161 277L154 326Q120 338 86 326Z"/>
+                                <rect class="mini-part" x="83" y="334" width="74" height="23" rx="6"/>
+                                <path class="mini-part" d="M49 65Q58 50 74 45L70 116 47 122 40 93Z"/>
+                                <path class="mini-part part-left-front-door" d="M46 128L70 122 76 194 45 194Z"/>
+                                <path class="mini-part" d="M45 201L76 201 70 271 46 264Z"/>
+                                <path class="mini-part" d="M46 270L70 277 75 334Q58 329 49 313L40 285Z"/>
+                                <path class="mini-part" d="M191 65Q182 50 166 45L170 116 193 122 200 93Z"/><path class="mini-part" d="M194 128L170 122 164 194 195 194Z"/><path class="mini-part" d="M195 201L164 201 170 271 194 264Z"/><path class="mini-part" d="M194 270L170 277 165 334Q182 329 191 313L200 285Z"/>
+                            </svg>
+                            <span class="mini-rear">ARKA</span>
+                        </div>
+                        <aside>
+                            <small>SEÇİLEN PARÇA</small>
+                            <strong class="condition-choice"><span>Sol ön kapı</span><span>Ön tampon</span></strong>
+                            <span class="condition-state"><i>Lokal boyalı</i><i>Değişen</i></span>
+                            <div>
+                                <small>TAHMİNİ TOPLAM ETKİ</small>
+                                <b class="condition-impact" aria-label="Seçilen parçalara göre tahmini toplam değer kaybı">
+                                    <span>%0,0</span>
+                                    <span>-%0,2</span>
+                                    <span>-%1,1</span>
+                                </b>
+                            </div>
+                        </aside>
+                    </div>
+                    <div class="motion-cursor cursor-condition" aria-hidden="true"><i></i></div>
+                </article>
+            </section>
+
+            <section class="promo-scene scene-four" aria-label="Analiz">
+                <div class="analysis-backdrop" aria-hidden="true">
+                    <div class="analysis-form-lines"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                </div>
+                <div class="analysis-focus reveal">
+                    <span class="analysis-index">03 / ANALİZ</span>
+                    <h2>Fiyatı yalnız bırakma.</h2>
+                    <p>Kilometre, kaporta ve aynı segmentteki emsaller birlikte değerlendirilsin.</p>
+                    <button type="button">Fiyat analizini başlat <i>→</i></button>
+                </div>
+                <div class="scan-ring" aria-hidden="true"><i></i><i></i><i></i></div>
+                <div class="motion-cursor cursor-analyze" aria-hidden="true"><i></i></div>
+            </section>
+
+            <section class="promo-scene scene-five" aria-label="Analiz sonucu">
+                <div class="scene-callout result-callout reveal">
+                    <span>04</span>
+                    <div><small>SONUCU OKU</small><strong>Karar vermeden önce gör.</strong></div>
+                </div>
+                <article class="results-board reveal">
+                    <div class="result-price">
+                        <small>ADİL FİYAT ARALIĞI</small>
+                        <strong>₺2.895.500</strong>
+                        <span>— ₺3.246.600</span>
+                        <em>Segment medyanına göre</em>
+                    </div>
+                    <div class="result-verdict"><i>✓</i><span><small>FİYAT KARARI</small><strong>Piyasa aralığında</strong><em>Kaporta etkisi sonrası referans: ₺3.092.000.</em></span></div>
+                    <div class="result-km"><small>KİLOMETRE ETKİSİ</small><strong>Her 10.000 km</strong><b>-%0,75</b></div>
+                    <div class="result-confidence"><small>VERİ GÜVENİ</small><strong>%82</strong><span>15 yakın emsal kullanıldı</span></div>
+                </article>
+                <div class="result-stamp reveal"><i>✓</i><span>15 emsal<br>karşılaştırıldı</span></div>
+            </section>
+
+            <section class="promo-scene scene-six" aria-label="Araç alternatifleri">
+                <div class="scene-callout alternatives-callout reveal">
+                    <span>05</span>
+                    <div><small>BÜTÇE SEÇENEKLERİ</small><strong>Bu paraya başka ne alınır?</strong></div>
+                </div>
+                <div class="alternative-deck reveal">
+                    <article class="alternative-card cheaper">
+                        <header><span>DAHA UCUZA</span><b>₺300.000 cebinde kalsın</b></header>
+                        <div class="car-photo"><img src="https://commons.wikimedia.org/wiki/Special:Redirect/file/Volvo_S60_%2848628882256%29.jpg?width=1000" alt="Gerçek Volvo S60 fotoğrafı"></div>
+                        <small>DAHA DÜŞÜK BÜTÇELİ SEÇENEK</small>
+                        <strong>Volvo S60 B5<br>Inscription Plus</strong>
+                        <footer><b>₺2.900.000</b><span>2020 · 71.000 km</span></footer>
+                    </article>
+                    <article class="alternative-card same-budget">
+                        <header><span>AYNI BÜTÇEYLE</span><b>Yalnızca +₺49.000</b></header>
+                        <div class="car-photo"><img src="https://commons.wikimedia.org/wiki/Special:Redirect/file/BMW_320i_%28G20%2C_2023%29_%2854524564626%29.jpg?width=1000" alt="Gerçek BMW 320i G20 fotoğrafı"></div>
+                        <small>DENGELİ SEÇENEK</small>
+                        <strong>BMW 3 Serisi<br>320i Sport Line</strong>
+                        <footer><b>₺3.249.000</b><span>2023 · 50.000 km</span></footer>
+                    </article>
+                    <article class="alternative-card upper">
+                        <header><span>ÜST SEGMENTE GEÇ</span><b>+₺920.000</b></header>
+                        <div class="car-photo"><img src="https://commons.wikimedia.org/wiki/Special:Redirect/file/BMW_520i_G30_2022.jpg?width=1000" alt="Gerçek BMW 520i G30 fotoğrafı"></div>
+                        <small>LUXURY LINE</small>
+                        <strong>BMW 520i G30<br>2022</strong>
+                        <footer><b>₺4.120.000</b><span>35.200 km · konfor artışı</span></footer>
+                    </article>
+                </div>
+                <p class="photo-credit">Fiyat referansı: 16–23 Temmuz 2026 tarihli aktif ilanlar · Fotoğraflar: crash71100 / CC0 · Charles / CC BY 2.0 · Ethan Llamas / CC BY-SA 4.0</p>
+            </section>
+
+            <section class="promo-scene scene-seven" aria-label="Yakında gelecek özellikler">
+                <div class="roadmap-heading reveal">
+                    <span class="scene-kicker">BU DAHA BAŞLANGIÇ</span>
+                    <h2>Kazık mı? büyümeye devam ediyor.</h2>
+                </div>
+                <div class="roadmap-grid reveal">
+                    <article><span>01</span><div><small>ŞİMDİ</small><strong>Kendi emsallerinle karşılaştır</strong><p>Bulduğun ilanları ekle; kilometre farkları düzeltilerek yeniden hesaplanır.</p></div></article>
+                    <article><span>02</span><div><small>YAKINDA</small><strong>Daha güncel piyasa verileri</strong><p>Daha sık yenilenen kaynaklarla piyasa hareketini daha yakından takip et.</p></div></article>
+                    <article class="roadmap-ai"><span>AI</span><div><small>LLM DESTEKLİ</small><strong>Akıllı ilan asistanı</strong><p>İlan açıklamasındaki riskleri, çelişkileri ve fiyat gerekçesini anlaşılır Türkçeyle özetlesin.</p></div></article>
+                </div>
+                <div class="more-soon reveal">VE DAHA FAZLASI <i></i> YAKINDA...</div>
+            </section>
+
+            <section class="promo-scene scene-eight" aria-label="Kapanış">
+                <div class="end-lockup reveal">
+                    <div class="end-logo"><span>K<i></i></span><strong>Kazık mı?</strong></div>
+                    <h2>Kazığı yemeden önce,<br><em>Kazık mı?’ya sor.</em></h2>
+                    <p>Çünkü “abi bu fiyat kaçmaz” bilimsel bir veri değil.</p>
+                    <div class="mvp-pill">DEMO İÇİN E-POSTA GÖNDERİN</div>
+                    <small class="contact-note">İletişim adresi gönderi açıklamasında.</small>
+                </div>
+            </section>
+
+            <div class="stage-progress" aria-hidden="true"><span></span></div>
+        </div>
+
+        <div class="preview-timeline" aria-hidden="true">
+            <span id="elapsedTime">00:00</span>
+            <div><i id="timelineProgress"></i></div>
+            <span>00:45</span>
+        </div>
+        <p class="preview-note">Bu sürüm sessizdir. Seslendirme ve müzik, görüntü onaylandıktan sonra CapCut’ta eklenebilir.</p>
+    </main>
+    <script src="/static/js/promo.js?v=20260731-4"></script>
+</body>
+</html>
