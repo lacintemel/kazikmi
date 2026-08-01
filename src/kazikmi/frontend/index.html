@@ -6,7 +6,7 @@
     <meta name="description" content="Kazık mı? — Araç ilan fiyatını kilometre, hasar ve emsal verileriyle bağımsız olarak değerlendirin.">
     <meta name="theme-color" content="#f4efe3">
     <title>Kazık mı? — Bağımsız Araç Fiyat Analizi</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=20260731-2">
+    <link rel="stylesheet" href="/static/css/style.css?v=20260801-2">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2218%22 fill=%22%231d252b%22/><circle cx=%2278%22 cy=%2222%22 r=%2210%22 fill=%22%23f25f3a%22/><text x=%2248%22 y=%2268%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22 font-size=%2254%22 font-weight=%22700%22>K</text></svg>">
 </head>
 <body>
@@ -19,6 +19,10 @@
                     <small>Bağımsız fiyat kontrolü</small>
                 </span>
             </a>
+            <nav class="site-nav" aria-label="Ana menü">
+                <a href="/" class="active" aria-current="page">Fiyat analizi</a>
+                <a href="/piyasa">Araç piyasası <span>YENİ</span></a>
+            </nav>
             <div class="header-meta" aria-label="Sistem durumu">
                 <span class="status-item"><i class="status-dot"></i>47.279 yerel kayıt</span>
                 <span class="status-item status-item-muted">İlan sitelerine otomatik erişim yok</span>
@@ -32,10 +36,10 @@
                 <div class="hero-copy">
                     <p class="eyebrow">Kazık mı? / Fiyat kontrol masası</p>
                     <h1>İlan doğru olabilir.<br><span>Fiyat yine de yanlış olabilir.</span></h1>
-                    <p class="hero-lead">Paket, kilometre ve kaporta durumunu aynı hesapta buluştur. İlan fiyatının makul aralıkta mı, pahalı mı, yoksa şüpheli derecede ucuz mu olduğunu gör.</p>
+                    <p class="hero-lead">Paket, kilometre, kaporta ve Tramer kaydını aynı hesapta buluştur. İlan fiyatının makul aralıkta mı, pahalı mı, yoksa şüpheli derecede ucuz mu olduğunu gör.</p>
                     <ul class="hero-benefits" aria-label="Analiz kapsamı">
                         <li><b>01</b> Aracı seç</li>
-                        <li><b>02</b> Kaportayı işaretle</li>
+                        <li><b>02</b> Kondisyonu işle</li>
                         <li><b>03</b> Fiyat notunu oku</li>
                     </ul>
                 </div>
@@ -43,7 +47,7 @@
                     <p class="method-label">KAZIKMI / ANALİZ FİŞİ</p>
                     <div class="method-row"><span>Referans veri</span><strong>47.279 araç</strong></div>
                     <div class="method-row"><span>Tahmin dönemi</span><strong>Haziran 2026</strong></div>
-                    <div class="method-row"><span>Hesaba girenler</span><strong>Paket · km · kaporta</strong></div>
+                    <div class="method-row"><span>Hesaba girenler</span><strong>Paket · km · kaporta · Tramer</strong></div>
                     <p>Tek rakam değil, açıklanabilir bir fiyat aralığı üretir.</p>
                 </aside>
             </div>
@@ -157,14 +161,26 @@
                         <div class="condition-heading">
                             <div>
                                 <span class="condition-number">KONDİSYON / 01</span>
-                                <h3 id="conditionTitle">Kaporta durumunu araç üzerinde işaretleyin</h3>
-                                <p>Parçaya dokunup durum rengini seçin. Her parça ayrı kaydedilir ve tahmini fiyat aralığına yansır.</p>
+                                <h3 id="conditionTitle">Kaporta ve hasar geçmişini işleyin</h3>
+                                <p>Parçaları araç üzerinde işaretleyin; ağır hasar ve Tramer kaydını ayrıca belirtin. Çakışan etkiler iki kez düşülmez.</p>
                             </div>
-                            <fieldset class="heavy-damage-field">
-                                <legend>Ağır hasar kaydı</legend>
-                                <label><input type="radio" name="targetHeavyDamage" value="false" checked><span>Hayır</span></label>
-                                <label><input type="radio" name="targetHeavyDamage" value="true"><span>Evet</span></label>
-                            </fieldset>
+                            <div class="condition-record-fields">
+                                <fieldset class="heavy-damage-field">
+                                    <legend>Ağır hasar kaydı</legend>
+                                    <label><input type="radio" name="targetHeavyDamage" value="false" checked><span>Hayır</span></label>
+                                    <label><input type="radio" name="targetHeavyDamage" value="true"><span>Evet</span></label>
+                                </fieldset>
+                                <fieldset class="heavy-damage-field tramer-record-field">
+                                    <legend>Tramer / hasar kaydı</legend>
+                                    <label><input type="radio" name="targetTramerRecord" value="false" checked><span>Yok</span></label>
+                                    <label><input type="radio" name="targetTramerRecord" value="true"><span>Var</span></label>
+                                </fieldset>
+                                <label id="tramerAmountField" class="tramer-amount-field" for="targetTramerAmount" hidden>
+                                    <span>Toplam kayıt tutarı</span>
+                                    <span class="input-addon"><input id="targetTramerAmount" type="number" min="1" max="100000000" placeholder="Örn. 185.000"><b>TL</b></span>
+                                    <small>Bilmiyorsanız boş bırakabilirsiniz.</small>
+                                </label>
+                            </div>
                         </div>
 
                         <div class="condition-workbench">
@@ -222,10 +238,14 @@
                                     <div><i class="state-painted"></i><span>Boyalı</span><b id="paintedCount">0</b></div>
                                     <div><i class="state-replaced"></i><span>Değişen</span><b id="replacedCount">0</b></div>
                                 </div>
+                                <div class="tramer-summary" id="tramerSummary">
+                                    <span><small>TRAMER KAYDI</small><b id="tramerSummaryValue">Yok</b></span>
+                                    <p id="tramerSummaryNote">Fiyat etkisi uygulanmaz.</p>
+                                </div>
                                 <div class="condition-impact-preview">
                                     <span>Tahmini kondisyon etkisi</span>
                                     <strong id="conditionImpactPreview">%0,0</strong>
-                                    <small>Kesin oran ekspertiz ve onarım kalitesine göre değişebilir.</small>
+                                    <small>Kaporta ve Tramer birlikte değerlendirilir; kesin oran ekspertiz ve onarım kalitesine göre değişebilir.</small>
                                 </div>
                                 <button type="button" class="condition-reset" id="resetConditionButton">Tüm parçaları orijinal yap</button>
                             </aside>
@@ -366,8 +386,8 @@
                 <article class="panel result-card" id="damageCard">
                     <div class="result-card-heading">
                         <span class="result-kicker">Kondisyon etkisi</span>
-                        <h3>Kaporta ve ağır hasar etkisi</h3>
-                        <p>İşaretlediğiniz parçaların fiyat aralığına tahmini etkisi.</p>
+                        <h3>Kaporta, Tramer ve ağır hasar etkisi</h3>
+                        <p>İşaretlediğiniz parçalar ile beyan edilen kayıtların tahmini etkisi.</p>
                     </div>
                     <div class="damage-meter" id="damageMeter"></div>
                     <div class="damage-label" id="damageLabel">—</div>
@@ -448,6 +468,6 @@
             <p>Sonuçlar bilgilendirme amaçlıdır; ekspertiz yerine geçmez.</p>
         </div>
     </footer>
-    <script src="/static/js/app.js?v=20260731-3"></script>
+    <script src="/static/js/app.js?v=20260801-4"></script>
 </body>
 </html>

@@ -112,7 +112,16 @@ function initializeConditionSelector() {
     document.querySelectorAll('input[name="targetHeavyDamage"]').forEach(input => {
         input.addEventListener('change', () => updateConditionSummary());
     });
+    document.querySelectorAll('input[name="targetTramerRecord"]').forEach(input => {
+        input.addEventListener('change', () => {
+            syncTramerControls();
+            updateConditionSummary();
+        });
+    });
+    document.getElementById('targetTramerAmount').addEventListener('input', updateConditionSummary);
+    document.getElementById('targetPrice').addEventListener('input', updateConditionSummary);
     document.getElementById('resetConditionButton').addEventListener('click', resetBodyCondition);
+    syncTramerControls();
     updateConditionSummary();
 }
 
@@ -163,11 +172,40 @@ function hasHeavyDamage() {
     return document.querySelector('input[name="targetHeavyDamage"]:checked')?.value === 'true';
 }
 
+function hasTramerRecord() {
+    return document.querySelector('input[name="targetTramerRecord"]:checked')?.value === 'true';
+}
+
+function readTramerAmount() {
+    if (!hasTramerRecord()) return null;
+    const value = Number(document.getElementById('targetTramerAmount').value);
+    return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+function syncTramerControls() {
+    const hasRecord = hasTramerRecord();
+    const field = document.getElementById('tramerAmountField');
+    field.hidden = !hasRecord;
+    if (!hasRecord) document.getElementById('targetTramerAmount').value = '';
+}
+
 function conditionPenalty(bodyCondition, heavyDamage) {
     const panelPenalty = Object.entries(bodyCondition).reduce((total, [panel, state]) => (
         total + (BODY_PANEL_WEIGHTS[panel] || 0) * (BODY_STATE_PENALTIES[state] || 0)
     ), 0);
     return Math.min(0.25, panelPenalty + (heavyDamage ? 0.12 : 0));
+}
+
+function tramerPenaltyPreview(bodyCondition, heavyDamage) {
+    if (!hasTramerRecord() || heavyDamage) return 0;
+    const amount = readTramerAmount();
+    const referenceValue = Number(document.getElementById('targetPrice').value);
+    const rawPenalty = amount && referenceValue > 0
+        ? Math.min(0.05, 0.005 + amount / referenceValue * 0.20)
+        : 0.01;
+    const panelPenalty = conditionPenalty(bodyCondition, false);
+    const overlapCredit = Math.min(rawPenalty * 0.75, panelPenalty * 0.50);
+    return Math.max(0, rawPenalty - overlapCredit);
 }
 
 function updateConditionSummary() {
@@ -179,9 +217,28 @@ function updateConditionSummary() {
     document.getElementById('localPaintedCount').textContent = counts.local_painted || 0;
     document.getElementById('paintedCount').textContent = counts.painted || 0;
     document.getElementById('replacedCount').textContent = counts.replaced || 0;
-    const penalty = conditionPenalty(conditions, hasHeavyDamage()) * 100;
+    const heavyDamage = hasHeavyDamage();
+    const tramerRecord = hasTramerRecord();
+    const tramerAmount = readTramerAmount();
+    const tramerPenalty = tramerPenaltyPreview(conditions, heavyDamage);
+    const penalty = Math.min(
+        0.30,
+        conditionPenalty(conditions, heavyDamage) + tramerPenalty,
+    ) * 100;
     document.getElementById('conditionImpactPreview').textContent =
         penalty > 0 ? `-%${penalty.toLocaleString('tr-TR', { maximumFractionDigits: 1 })}` : '%0,0';
+    const tramerSummary = document.getElementById('tramerSummary');
+    tramerSummary.classList.toggle('has-record', tramerRecord);
+    document.getElementById('tramerSummaryValue').textContent = tramerRecord
+        ? tramerAmount ? formatPrice(tramerAmount) : 'Var · tutar bilinmiyor'
+        : 'Yok';
+    document.getElementById('tramerSummaryNote').textContent = !tramerRecord
+        ? 'Fiyat etkisi uygulanmaz.'
+        : heavyDamage
+            ? 'Ayrıca düşülmez; ağır hasar etkisine dahil edilir.'
+            : tramerAmount
+                ? `Ön izleme: yaklaşık -%${(tramerPenalty * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} ek etki.`
+                : 'Tutar bilinmediği için sınırlı belirsizlik etkisi uygulanır.';
 }
 
 function normalizeCatalogValue(value) {
@@ -540,6 +597,8 @@ function readTargetVehicle() {
         fuel_type: document.getElementById('targetFuel').value || null,
         transmission: document.getElementById('targetTransmission').value || null,
         heavy_damage: hasHeavyDamage(),
+        tramer_record: hasTramerRecord(),
+        tramer_amount: readTramerAmount(),
         body_condition: readBodyCondition(),
         damage_level: 0,
         reference_url: optionalValue('targetReferenceUrl'),
@@ -676,7 +735,8 @@ function apiErrorMessage(body, status) {
         const fieldLabels = {
             brand: 'Marka', model: 'Model', package: 'Paket', year: 'Yıl', km: 'Kilometre',
             price: 'İstenen fiyat', city: 'Şehir', fuel_type: 'Yakıt', transmission: 'Vites',
-            heavy_damage: 'Ağır hasar kaydı', body_condition: 'Kaporta durumu',
+            heavy_damage: 'Ağır hasar kaydı', tramer_record: 'Tramer kaydı',
+            tramer_amount: 'Tramer tutarı', body_condition: 'Kaporta durumu',
             damage_level: 'Hasar durumu', reference_url: 'Referans linki', comparables: 'Emsaller',
         };
         const typeMessages = {
@@ -710,6 +770,8 @@ function fillDemoData() {
     document.getElementById('targetFuel').value = 'Benzin';
     document.getElementById('targetTransmission').value = 'Otomatik';
     document.querySelector('input[name="targetHeavyDamage"][value="false"]').checked = true;
+    document.querySelector('input[name="targetTramerRecord"][value="false"]').checked = true;
+    syncTramerControls();
     resetBodyCondition();
     const samples = [
         { title: 'BMW 320i Emsal 1', price: 2819000, year: 2021, km: 76500, city: 'İstanbul' },
@@ -836,6 +898,9 @@ function renderListingDetails(listing) {
         ['Yakıt', listing.fuel_type || '—'], ['Vites', listing.transmission || '—'],
         ['Şehir', listing.city || '—'],
         ['Ağır hasar kaydı', listing.heavy_damage ? 'Evet' : 'Hayır'],
+        ['Tramer kaydı', listing.tramer_record
+            ? listing.tramer_amount ? formatPrice(listing.tramer_amount) : 'Var · tutar bilinmiyor'
+            : 'Yok'],
         ['Veri yöntemi', listing.seller_type || 'Manuel giriş'],
     ];
     document.getElementById('listingDetails').innerHTML = fields.map(([label, value]) => `
@@ -907,14 +972,23 @@ function renderDamage(listing, valuation = {}) {
         <div class="result-condition-chip painted"><i></i><span>Boyalı</span><b>${counts.painted || 0}</b></div>
         <div class="result-condition-chip replaced"><i></i><span>Değişen</span><b>${counts.replaced || 0}</b></div>`;
     const label = document.getElementById('damageLabel');
-    label.textContent = `Ağır hasar kaydı: ${listing.heavy_damage ? 'Evet' : 'Hayır'}`;
-    label.style.color = listing.heavy_damage ? 'var(--red)' : 'var(--green)';
+    const tramerText = listing.tramer_record
+        ? listing.tramer_amount ? formatPrice(listing.tramer_amount) : 'Var · tutar bilinmiyor'
+        : 'Yok';
+    label.textContent = `Ağır hasar: ${listing.heavy_damage ? 'Evet' : 'Hayır'} · Tramer: ${tramerText}`;
+    label.style.color = listing.heavy_damage || listing.tramer_record ? 'var(--red)' : 'var(--green)';
     const impact = document.getElementById('damagePriceImpact');
     const adjustment = Number(valuation.damage_adjustment_pct || 0);
     if (adjustment < 0 && valuation.undamaged_predicted_price) {
-        impact.textContent = `Orijinal kaportalı ve ağır hasar kayıtsız eşdeğer ${formatPrice(valuation.undamaged_predicted_price)}; seçilen kondisyon adil değeri yaklaşık %${Math.abs(adjustment).toFixed(1)} düşürdü.`;
+        const tramerAdjustment = Number(valuation.tramer_adjustment_pct || 0);
+        const tramerDetail = tramerAdjustment < 0
+            ? ` Bunun yaklaşık %${Math.abs(tramerAdjustment).toFixed(1)} bölümü çakışmalar düşüldükten sonraki Tramer etkisidir.`
+            : listing.tramer_record && listing.heavy_damage
+                ? ' Tramer tutarı ağır hasar etkisiyle ikinci kez düşülmedi.'
+                : '';
+        impact.textContent = `Orijinal kaportalı, ağır hasar ve Tramer kayıtsız eşdeğer ${formatPrice(valuation.undamaged_predicted_price)}; seçilen toplam kondisyon adil değeri yaklaşık %${Math.abs(adjustment).toFixed(1)} düşürdü.${tramerDetail}`;
     } else {
-        impact.textContent = 'Kaporta veya ağır hasar kaynaklı fiyat indirimi uygulanmadı.';
+        impact.textContent = 'Kaporta, ağır hasar veya Tramer kaynaklı fiyat indirimi uygulanmadı.';
     }
 }
 
