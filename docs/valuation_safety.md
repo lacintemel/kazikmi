@@ -1,6 +1,6 @@
 # Şüpheli Fiyat ve Hasar Düzeltmesi
 
-Bu not 30 Temmuz 2026 tarihinde doğrulanan resmî kaynakları ve ürün eşiklerinin
+Bu not 1 Ağustos 2026 tarihinde doğrulanan resmî kaynakları ve ürün eşiklerinin
 nasıl türetildiğini açıklar.
 
 ## Resmî dayanak
@@ -20,6 +20,11 @@ nasıl türetildiğini açıklar.
 - [Ticaret Bakanlığı dijital dolandırıcılık uyarısı](https://ticaret.gov.tr/haberler/ticaret-bakanligi-sosyal-medya-ve-dijital-mecralardaki-dolandiricilik-girisimlerine-karsi-vatandaslari-uyariyor),
   piyasanın çok altındaki fiyatlarda temkin, güvenli ödeme ve satıcı iletişim/
   kayıt bilgilerinin doğrulanmasını önerir.
+- [SBM Sigortam360 web sorgulama açıklaması](https://mkt.sbm.org.tr/tr/web-sorgulama),
+  hasar sorgusunda kaza tarihi, kaza nedeni, ağır hasar durumu, hasar tutarı ve
+  varsa eksper raporu bilgilerinin ayrı alanlar olduğunu belirtir.
+- [e-Devlet SBM Trafik Poliçe ve Hasar Bilgileri Sorgulama](https://www.turkiye.gov.tr/sbm-trafik-police-sorgulama),
+  kullanıcının resmi hasar kaydını doğrulayabileceği hizmettir.
 
 ## Ürün eşikleri
 
@@ -53,3 +58,25 @@ Bu çarpanlar ekspertiz veya sigorta tazminatı hesabı değildir. Uygulamada ha
 parça, şasi, önceki hasar, orijinal/eşdeğer parça ve onarım kalitesi bulunmadığı
 için sonuç yaklaşık değer olarak gösterilir. Orta/ağır hasarda kullanıcı ayrıca
 bağımsız ekspertize yönlendirilir.
+
+## Tramer tutarı etkisi
+
+Tramer/hasar tutarı onarım veya sigorta kaydıdır; doğrudan ikinci el değer kaybı
+değildir. Kaza tarihi, onarım kapsamı ve enflasyon bilinmeden tutarın tamamını
+araç fiyatından düşmek yanlış olur. KazikMi bu nedenle ilan fiyatını değil,
+emsallerden çıkan hasarsız referans değerini kullanır:
+
+- Kayıt yoksa ek etki uygulanmaz.
+- Kayıt var, tutar bilinmiyorsa `%1` sınırlı belirsizlik etkisi uygulanır.
+- Tutar biliniyorsa ham etki `0,5% + 0,20 × (tutar / hasarsız emsal değeri)`
+  olarak hesaplanır ve en fazla `%5` olabilir.
+- Ağır hasar seçiliyse Tramer ayrıca düşülmez; `%12` ağır hasar etkisinin içinde
+  değerlendirilir.
+- Seçilmiş kaporta parçaları varsa Tramer ile örtüşebilecek bölüm için kredi
+  uygulanır; aynı hasar iki kez fiyat düşürmez.
+- Kaporta, ağır hasar ve Tramer dahil toplam kondisyon etkisi en fazla `%30`
+  olacak şekilde sınırlandırılır.
+
+Tramer kaydı güven skorunu tutar biliniyorsa 2, bilinmiyorsa 5 puan azaltır ve
+sonuçta SBM/eksper doğrulama uyarısı üretir. Bunlar resmi değer kaybı tarifesi
+değil, belirsizliği görünür kılan konservatif MVP katsayılarıdır.

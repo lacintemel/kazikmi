@@ -31,6 +31,12 @@ Sonuç bir ekspertiz veya kesin satış değeri değildir. Hazır veri yolu 2026
 referans dönemine endekslenmiş tahminleri, manuel yol ise kullanıcının seçtiği
 emsalleri şeffaf biçimde özetler.
 
+Fiyat analizi kaporta parçaları ve ağır hasarın yanında isteğe bağlı Tramer
+kaydı/tutarını da değerlendirir. Tramer tutarı ilan fiyatına değil, emsal
+medyanından çıkan hasarsız değere oranlanır; kaporta ve ağır hasarla örtüşen
+etkiler ikinci kez düşülmez. Katsayılar resmi ekspertiz tarifesi değildir;
+ayrıntıları [değerleme güvenliği notunda](docs/valuation_safety.md) yer alır.
+
 ## Araç Piyasası
 
 `/piyasa` sayfası araç fiyatlarını borsa tahtasına benzeyen tek bir ekranda

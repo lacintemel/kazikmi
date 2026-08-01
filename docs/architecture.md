@@ -53,7 +53,9 @@ sıralar. `ml/manual_valuation.py` ardından saf ve ağsız hesaplamayı yapar:
    veri yolunda en fazla `%82` olabilir.
 7. Emsal fiyatlarını hedef hasar seviyesine normalize eder ve seçilen hasar
    düzeyine göre yaklaşık `%0–10` değer düzeltmesi uygular.
-8. İstenen fiyat hasara göre adil medyanın `%70`inden düşükse sonucu
+8. Tramer tutarını hasarsız emsal medyanına oranlar, ek etkiyi `%5` ile sınırlar
+   ve ağır hasar/kaporta ile örtüşen bölümü ikinci kez düşmez.
+9. İstenen fiyat hasara göre adil medyanın `%70`inden düşükse sonucu
    `suspicious_low` yapar ve işlem öncesi doğrulama uyarıları üretir.
 
 Bu yöntem gizli katsayı veya eğitilmiş model kullanmaz. Sonucun hangi emsallerden
