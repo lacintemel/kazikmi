@@ -68,6 +68,8 @@ def _vehicle_input(item) -> ManualVehicle:
         damage_level=item.damage_level,
         heavy_damage=getattr(item, "heavy_damage", False),
         body_condition=getattr(item, "body_condition", None),
+        tramer_record=getattr(item, "tramer_record", False),
+        tramer_amount=getattr(item, "tramer_amount", None),
     )
 
 
@@ -216,7 +218,9 @@ def _build_manual_response(
         price=target.price,
         city=target.city,
         heavy_damage=target.heavy_damage,
-        body_condition=target.body_condition,
+        tramer_record=target.tramer_record,
+        tramer_amount=target.tramer_amount,
+        body_condition={key: str(value) for key, value in target.body_condition.items()},
         damage_level=_effective_damage_level(target),
         seller_type=seller_type,
         quality_score=decision.confidence,
@@ -284,6 +288,8 @@ def _build_manual_response(
         upper_bound=decision.upper_bound,
         undamaged_predicted_price=decision.undamaged_predicted_price,
         damage_adjustment_pct=decision.damage_adjustment_pct,
+        tramer_adjustment_pct=decision.tramer_adjustment_pct,
+        tramer_amount_ratio_pct=decision.tramer_amount_ratio_pct,
         km_adjustment_pct_per_10k=(
             decision.km_adjustment_pct_per_10k
             if km_adjustment_pct_per_10k is None

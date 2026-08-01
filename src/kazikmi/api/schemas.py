@@ -7,10 +7,10 @@ Defines the contract between the API and its consumers.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from kazikmi.ml.vehicle_condition import BODY_PANEL_KEYS
 
@@ -47,6 +47,8 @@ class ManualVehicleInput(BaseModel):
     fuel_type: str | None = Field(default=None, max_length=30)
     transmission: str | None = Field(default=None, max_length=30)
     heavy_damage: bool = False
+    tramer_record: bool = False
+    tramer_amount: int | None = Field(default=None, gt=0, le=100_000_000)
     body_condition: dict[
         str, Literal["original", "local_painted", "painted", "replaced"]
     ] = Field(default_factory=dict)
@@ -83,6 +85,12 @@ class ManualVehicleInput(BaseModel):
             raise ValueError(f"Bilinmeyen kaporta parçaları: {', '.join(unknown)}")
         return value
 
+    @model_validator(mode="after")
+    def validate_tramer_fields(self) -> Self:
+        if not self.tramer_record and self.tramer_amount is not None:
+            raise ValueError("Tramer tutarı için Tramer kaydı 'Var' seçilmelidir")
+        return self
+
 
 class ManualComparableInput(BaseModel):
     """One comparable listing copied manually by the user."""
@@ -93,6 +101,8 @@ class ManualComparableInput(BaseModel):
     km: int = Field(ge=0, le=2_000_000)
     city: str | None = Field(default=None, max_length=100)
     heavy_damage: bool = False
+    tramer_record: bool = False
+    tramer_amount: int | None = Field(default=None, gt=0, le=100_000_000)
     damage_level: int = Field(default=0, ge=0, le=4)
     reference_url: str | None = Field(default=None, max_length=2048)
 
@@ -105,6 +115,12 @@ class ManualComparableInput(BaseModel):
     @classmethod
     def validate_reference_url(cls, value: str | None) -> str | None:
         return _validate_reference_url(value)
+
+    @model_validator(mode="after")
+    def validate_tramer_fields(self) -> Self:
+        if not self.tramer_record and self.tramer_amount is not None:
+            raise ValueError("Tramer tutarı için Tramer kaydı 'Var' seçilmelidir")
+        return self
 
 
 class ManualAnalysisRequest(BaseModel):
@@ -132,6 +148,147 @@ class ReferenceOptionsResponse(BaseModel):
     selected_brand: str | None = None
     selected_series: str | None = None
     selected_package: str | None = None
+
+
+class MarketInstrumentResponse(BaseModel):
+    """One aggregate quote on the vehicle market board."""
+
+    kind: Literal["brand", "model"]
+    symbol: str
+    brand: str
+    model: str | None = None
+    current_price: int
+    previous_price: int
+    change_amount: int
+    change_pct: float
+    direction: Literal["up", "down", "flat"]
+    sample_count: int
+    cohort_count: int
+    reference_year: int
+    reference_km: int
+    reference_period: str
+
+
+class MarketBrandGroupResponse(BaseModel):
+    """One ranked brand row and the three model rows it expands into."""
+
+    rank: int
+    brand: MarketInstrumentResponse
+    models: list[MarketInstrumentResponse] = Field(default_factory=list)
+
+
+class MarketOverviewResponse(BaseModel):
+    """Initial payload for the stock-board style vehicle market screen."""
+
+    top_brands: list[MarketBrandGroupResponse] = Field(default_factory=list)
+    reference_period: str
+    baseline_period: str
+    change_basis: str
+    popularity_basis: str
+    popularity_source_name: str
+    popularity_source_url: str
+    total_records: int
+    total_brands: int
+    total_models: int
+
+
+class MarketSearchResponse(BaseModel):
+    """Catalog-wide market instrument search results."""
+
+    query: str
+    results: list[MarketInstrumentResponse] = Field(default_factory=list)
+
+
+class MarketFilterOptionsResponse(BaseModel):
+    """Only discovery filters that exist in the active reference artifact."""
+
+    fuel_types: list[str] = Field(default_factory=list)
+    transmissions: list[str] = Field(default_factory=list)
+    body_types: list[str] = Field(default_factory=list)
+
+
+class MarketDiscoveryOptionResponse(BaseModel):
+    """One explainable result around the user's target budget."""
+
+    category: Literal["cheaper", "best_fit", "stretch"]
+    instrument: MarketInstrumentResponse
+    price_delta: int
+    price_delta_pct: float
+    fuel_type: str
+    transmission: str
+    body_type: str
+    score: float
+    reason: str
+
+
+class MarketDiscoveryResponse(BaseModel):
+    """Budget discovery results split into three decision-friendly lanes."""
+
+    budget: int
+    result_count: int
+    cheaper: list[MarketDiscoveryOptionResponse] = Field(default_factory=list)
+    best_fit: list[MarketDiscoveryOptionResponse] = Field(default_factory=list)
+    stretch: list[MarketDiscoveryOptionResponse] = Field(default_factory=list)
+
+
+class MarketQuotesResponse(BaseModel):
+    """Current quotes used to refresh a browser-local watch list."""
+
+    results: list[MarketInstrumentResponse] = Field(default_factory=list)
+
+
+class MarketHistoryPointResponse(BaseModel):
+    """One genuine period in a vehicle's local reference history."""
+
+    period: str
+    price: int
+    change_pct: float | None = None
+    source: Literal["paired_reference", "snapshot"]
+
+
+class MarketHistoryResponse(BaseModel):
+    """Price history contract that can accept later monthly snapshots."""
+
+    instrument: MarketInstrumentResponse
+    points: list[MarketHistoryPointResponse] = Field(default_factory=list)
+
+
+class MarketEventRequest(BaseModel):
+    """Privacy-light market interaction; no free-form query is persisted."""
+
+    event_type: Literal["search", "view", "compare", "watch"]
+    brand: str = Field(min_length=1, max_length=100)
+    model: str | None = Field(default=None, max_length=100)
+
+    @field_validator("brand")
+    @classmethod
+    def normalize_market_event_brand(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Marka boş bırakılamaz")
+        return value
+
+    @field_validator("model")
+    @classmethod
+    def normalize_market_event_model(cls, value: str | None) -> str | None:
+        return value.strip() or None if value is not None else None
+
+
+class MarketEventResponse(BaseModel):
+    """Whether an interaction could be added to the durable counter."""
+
+    accepted: bool
+
+
+class MarketPopularityResponse(BaseModel):
+    """Observed ranking when enough activity exists, otherwise a safe fallback."""
+
+    mode: Literal["observed", "reference"]
+    event_count: int
+    window_days: int
+    minimum_events: int
+    top_brands: list[MarketBrandGroupResponse] = Field(default_factory=list)
+    basis: str
 
 
 class ListingFilterRequest(BaseModel):
@@ -173,6 +330,8 @@ class ListingDetail(BaseModel):
     city: str | None = None
     district: str | None = None
     heavy_damage: bool = False
+    tramer_record: bool = False
+    tramer_amount: int | None = None
     body_condition: dict[str, str] = Field(default_factory=dict)
     damage_level: int = 0
     seller_type: str | None = None
@@ -193,6 +352,8 @@ class ValuationResult(BaseModel):
     upper_bound: int
     undamaged_predicted_price: int | None = None
     damage_adjustment_pct: float = 0.0
+    tramer_adjustment_pct: float = 0.0
+    tramer_amount_ratio_pct: float | None = None
     km_adjustment_pct_per_10k: float = 0.0
     suspicious_price_threshold: int | None = None
     risk_level: Literal["normal", "caution", "high"] = "normal"
