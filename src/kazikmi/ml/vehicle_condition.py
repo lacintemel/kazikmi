@@ -40,6 +40,8 @@ PANEL_STATE_PENALTIES: Final[dict[str, float]] = {
 }
 HEAVY_DAMAGE_PENALTY: Final[float] = 0.12
 MAX_CONDITION_PENALTY: Final[float] = 0.25
+UNKNOWN_TRAMER_PENALTY: Final[float] = 0.01
+MAX_TRAMER_PENALTY: Final[float] = 0.05
 
 
 def condition_penalty(
@@ -62,6 +64,34 @@ def condition_price_factor(
 ) -> float:
     """Return the remaining value ratio after structured condition penalties."""
     return 1.0 - condition_penalty(heavy_damage, body_condition)
+
+
+def tramer_price_penalty(
+    tramer_record: bool,
+    tramer_amount: int | None,
+    reference_value: int,
+    *,
+    heavy_damage: bool = False,
+    body_condition: Mapping[str, str] | None = None,
+) -> float:
+    """Return a conservative incremental penalty without double-counting damage.
+
+    The recorded claim amount is repair/insurance history, not an official loss
+    in resale value.  It is therefore compared with the peer-derived undamaged
+    reference value and capped.  Heavy-damage status already carries the larger
+    penalty; selected panel damage also receives an overlap credit.
+    """
+    if not tramer_record or heavy_damage:
+        return 0.0
+    if tramer_amount is None or reference_value <= 0:
+        raw_penalty = UNKNOWN_TRAMER_PENALTY
+    else:
+        amount_ratio = max(0.0, tramer_amount / reference_value)
+        raw_penalty = min(MAX_TRAMER_PENALTY, 0.005 + amount_ratio * 0.20)
+
+    panel_penalty = condition_penalty(False, body_condition)
+    overlap_credit = min(raw_penalty * 0.75, panel_penalty * 0.50)
+    return round(max(0.0, raw_penalty - overlap_credit), 6)
 
 
 def effective_damage_level(

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Kazık mı? Araç Piyasası — Türkiye ikinci el araç marka ve modellerinin tahmini fiyat değişimlerini takip edin.">
+    <meta name="theme-color" content="#172127">
+    <title>Araç Piyasası — Kazık mı?</title>
+    <link rel="stylesheet" href="/static/css/style.css?v=20260801-1">
+    <link rel="stylesheet" href="/static/css/market.css?v=20260801-3">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2218%22 fill=%22%231d252b%22/><circle cx=%2278%22 cy=%2222%22 r=%2210%22 fill=%22%23f25f3a%22/><text x=%2248%22 y=%2268%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22 font-size=%2254%22 font-weight=%22700%22>K</text></svg>">
+</head>
+<body class="market-page">
+    <header class="site-header">
+        <div class="container header-inner">
+            <a href="/" class="brand" aria-label="Kazık mı? ana sayfa">
+                <span class="brand-mark" aria-hidden="true">K<span></span></span>
+                <span class="brand-copy">
+                    <strong>Kazık mı?</strong>
+                    <small>Bağımsız fiyat kontrolü</small>
+                </span>
+            </a>
+            <nav class="site-nav" aria-label="Ana menü">
+                <a href="/">Fiyat analizi</a>
+                <a href="/piyasa" class="active" aria-current="page">Araç piyasası <span>YENİ</span></a>
+            </nav>
+            <div class="header-meta market-header-meta" aria-label="Veri durumu">
+                <span class="status-item"><i class="status-dot"></i>Yerel piyasa açık</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="market-hero">
+            <div class="container market-hero-grid">
+                <div class="market-intro">
+                    <p class="market-eyebrow"><span>PİYASA / 01</span> ARAÇ FİYAT TAKİBİ</p>
+                    <h1>Arabaların da<br><em>bir tahtası var.</em></h1>
+                    <p>Türkiye’de öne çıkan marka ve modelleri tek ekranda izle. Fiyatları karşılaştır, değişimin yönünü gör, aradığın araca saniyeler içinde ulaş.</p>
+                </div>
+
+                <div class="market-search-shell">
+                    <div class="market-search-label">
+                        <span>TÜM PİYASADA ARA</span>
+                        <small id="catalogCount">Katalog hazırlanıyor</small>
+                    </div>
+                    <div class="market-search-control">
+                        <span class="search-glyph" aria-hidden="true"></span>
+                        <input id="marketSearch" type="search" autocomplete="off" placeholder="Marka veya model yazın: BMW 3 Serisi" aria-label="Tüm marka ve modellerde ara" aria-expanded="false" aria-controls="marketSearchResults">
+                        <kbd>⌘ K</kbd>
+                    </div>
+                    <div id="marketSearchResults" class="market-search-results" role="listbox" hidden></div>
+                    <div class="search-suggestions" aria-label="Örnek aramalar">
+                        <span>Hızlı ara:</span>
+                        <button type="button" data-market-query="Egea">Egea</button>
+                        <button type="button" data-market-query="Clio">Clio</button>
+                        <button type="button" data-market-query="BMW 3 Serisi">BMW 3 Serisi</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="market-ticker" aria-label="Öne çıkan araç fiyatları">
+            <div id="marketTicker" class="market-ticker-track">
+                <span class="ticker-loading">Piyasa verisi hazırlanıyor…</span>
+            </div>
+        </section>
+
+        <section class="container market-content">
+            <section class="budget-lab" aria-labelledby="budgetLabTitle">
+                <header class="feature-heading">
+                    <div class="feature-number">01</div>
+                    <div>
+                        <p>BÜTÇE RADARI</p>
+                        <h2 id="budgetLabTitle">Bu paraya ne alınır?</h2>
+                        <span>Bütçeni ve olmazsa olmazlarını seç; daha ucuzdan üst sınıra kadar gerçek veri gruplarını görelim.</span>
+                    </div>
+                </header>
+                <form id="budgetFinderForm" class="budget-form">
+                    <label class="budget-primary-field">
+                        <span>BÜTÇE</span>
+                        <span class="money-input"><input id="budgetInput" inputmode="numeric" autocomplete="off" value="1.500.000" aria-label="Araç bütçesi"><b>TL</b></span>
+                    </label>
+                    <label><span>EN AZ YIL</span><input id="budgetMinYear" type="number" min="1950" max="2100" placeholder="Örn. 2018"></label>
+                    <label><span>EN FAZLA KM</span><input id="budgetMaxKm" type="number" min="0" max="2000000" step="1000" placeholder="Örn. 150000"></label>
+                    <label><span>YAKIT</span><select id="budgetFuel"><option value="">Fark etmez</option></select></label>
+                    <label><span>VİTES</span><select id="budgetTransmission"><option value="">Fark etmez</option></select></label>
+                    <label><span>KASA</span><select id="budgetBody"><option value="">Fark etmez</option></select></label>
+                    <button class="budget-submit" type="submit"><span>Alternatifleri bul</span><b>→</b></button>
+                </form>
+                <div id="budgetFinderStatus" class="budget-status">Filtreler yerel katalogdaki gerçek seçeneklerle çalışır.</div>
+                <div id="budgetResults" class="budget-results" hidden></div>
+            </section>
+
+            <article id="instrumentSpotlight" class="instrument-spotlight" hidden aria-live="polite">
+                <div class="spotlight-identity">
+                    <span id="spotlightSymbol">—</span>
+                    <div><small>SEÇİLEN ARAÇ</small><h2 id="spotlightName">—</h2></div>
+                </div>
+                <div class="spotlight-quote">
+                    <small id="spotlightPeriod">REFERANS FİYAT</small>
+                    <strong id="spotlightPrice">—</strong>
+                </div>
+                <div id="spotlightChange" class="spotlight-change"><strong>—</strong><small>2025 bazına göre</small></div>
+                <div class="spotlight-meta">
+                    <span><small>REFERANS ARAÇ</small><b id="spotlightVehicle">—</b></span>
+                    <span><small>VERİ ADEDİ</small><b id="spotlightSamples">—</b></span>
+                </div>
+                <div class="spotlight-actions">
+                    <button id="spotlightCompare" type="button">Karşılaştırmaya ekle</button>
+                    <button id="spotlightWatch" type="button">Takip listesine al</button>
+                </div>
+                <div class="spotlight-history">
+                    <div class="history-heading"><span><small>FİYAT GEÇMİŞİ</small><b>Gerçek referans dönemleri</b></span><em id="historyPointCount">—</em></div>
+                    <div id="historyChart" class="history-chart"><span>Geçmiş hazırlanıyor…</span></div>
+                </div>
+                <button id="closeSpotlight" type="button" aria-label="Seçilen araç kartını kapat">×</button>
+            </article>
+
+            <section class="market-workspace" aria-label="Karşılaştırma ve takip araçları">
+                <article class="workspace-card compare-workspace">
+                    <header>
+                        <div><p>02 / KIYAS</p><h2>Kafa kafaya karşılaştır</h2></div>
+                        <span id="compareCount">0 / 3</span>
+                    </header>
+                    <div id="compareContent" class="workspace-content"></div>
+                </article>
+                <article class="workspace-card watch-workspace">
+                    <header>
+                        <div><p>03 / TAKİP</p><h2>Radarındaki araçlar</h2></div>
+                        <button id="refreshWatchlist" type="button">Yenile ↻</button>
+                    </header>
+                    <div id="watchContent" class="workspace-content"></div>
+                </article>
+            </section>
+
+            <section class="market-board" aria-labelledby="marketBoardTitle">
+                <header class="board-heading">
+                    <div>
+                        <p>TAKİP LİSTESİ / TÜRKİYE</p>
+                        <h2 id="marketBoardTitle">Piyasanın radarındaki 10 marka</h2>
+                        <span id="popularityState">Markaya dokun; en yoğun üç modeli aşağı aç.</span>
+                    </div>
+                    <div class="board-period">
+                        <small>DEĞİŞİM DÖNEMİ</small>
+                        <strong id="marketPeriod">2025 → 2026-06</strong>
+                        <span><i></i> Tahmini referans</span>
+                    </div>
+                </header>
+
+                <div class="board-columns" aria-hidden="true">
+                    <span>MARKA / MODEL</span>
+                    <span>REFERANS FİYAT</span>
+                    <span>FARK</span>
+                    <span>REFERANS ARAÇ</span>
+                    <span></span>
+                </div>
+                <div id="marketBoardRows" class="market-board-rows">
+                    <div class="board-skeleton"></div>
+                    <div class="board-skeleton"></div>
+                    <div class="board-skeleton"></div>
+                </div>
+            </section>
+
+            <aside class="market-method">
+                <div class="method-index">i</div>
+                <div>
+                    <strong>Bu ekrandaki “fark” neyi gösteriyor?</strong>
+                    <p id="changeBasis">Aynı araç kayıtlarının iki referans dönemi arasındaki medyan değişimidir.</p>
+                </div>
+                <div>
+                    <strong>Canlı borsa değildir</strong>
+                    <p>Fiyatlar gerçekleşmiş satış veya anlık ilan fiyatı değil, yerel veri setinden üretilen tahmini piyasa göstergeleridir.</p>
+                </div>
+            </aside>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <div><strong>Kazık mı?</strong><span>Bağımsız araç fiyat analizi</span></div>
+            <p>Referans göstergeleri bilgilendirme amaçlıdır; alım-satım teklifi değildir.</p>
+        </div>
+    </footer>
+    <script src="/static/js/market.js?v=20260801-3"></script>
+</body>
+</html>
