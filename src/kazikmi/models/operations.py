@@ -121,6 +121,28 @@ class AnalysisEvent(Base):
     created_at: Mapped[datetime] = mapped_column(server_default="now()", nullable=False)
 
 
+class MarketInteraction(Base):
+    """Privacy-light events used to replace editorial popularity with real use."""
+
+    __tablename__ = "market_interactions"
+    __table_args__ = (
+        Index("idx_market_interactions_type_created", "event_type", "created_at"),
+        Index(
+            "idx_market_interactions_vehicle_created",
+            "brand",
+            "model",
+            "created_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    visitor_id: Mapped[str | None] = mapped_column(String(64))
+    event_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    brand: Mapped[str] = mapped_column(String(100), nullable=False)
+    model: Mapped[str | None] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(server_default="now()", nullable=False)
+
+
 class AnalysisFeedback(Base):
     """User feedback used to calibrate verdicts and inspect failures."""
 

@@ -11,6 +11,7 @@ from kazikmi.ml.vehicle_condition import (
     body_condition_counts,
     condition_price_factor,
     effective_damage_level,
+    tramer_price_penalty,
 )
 
 DAMAGE_PRICE_FACTORS = {
@@ -37,6 +38,8 @@ class ManualVehicle:
     damage_level: int = 0
     heavy_damage: bool = False
     body_condition: dict[str, str] | None = None
+    tramer_record: bool = False
+    tramer_amount: int | None = None
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,8 @@ class ManualValuation:
     confidence: float
     undamaged_predicted_price: int
     damage_adjustment_pct: float
+    tramer_adjustment_pct: float
+    tramer_amount_ratio_pct: float | None
     km_adjustment_pct_per_10k: float
     suspicious_price_threshold: int
     risk_level: RiskLevel
@@ -116,7 +121,7 @@ def valuate_manual_comparables(
     if len(comparables) < 3:
         raise ValueError("En az üç emsal gereklidir")
 
-    target_condition_factor = _vehicle_condition_factor(target)
+    base_target_condition_factor = _vehicle_condition_factor(target)
     km_normalized_prices = [
         _adjust_price_for_target_km(
             item.price,
@@ -128,6 +133,26 @@ def valuate_manual_comparables(
         else item.price
         for item in comparables
     ]
+    preliminary_undamaged_prices = [
+        _adjust_price_for_target_condition(
+            km_normalized_prices[index],
+            _vehicle_condition_factor(item),
+            1.0,
+        )
+        for index, item in enumerate(comparables)
+    ]
+    preliminary_reference_value = round(median(preliminary_undamaged_prices))
+    tramer_penalty = tramer_price_penalty(
+        target.tramer_record,
+        target.tramer_amount,
+        preliminary_reference_value,
+        heavy_damage=target.heavy_damage,
+        body_condition=target.body_condition,
+    )
+    target_condition_factor = max(
+        0.70,
+        base_target_condition_factor - tramer_penalty,
+    )
     all_prices = [
         _adjust_price_for_target_condition(
             km_normalized_prices[index],
@@ -218,8 +243,19 @@ def valuate_manual_comparables(
         ),
         2,
     )
+    if target.tramer_record:
+        confidence = round(
+            max(0.0, confidence - (0.05 if target.tramer_amount is None else 0.02)),
+            2,
+        )
 
     damage_adjustment_pct = round((target_condition_factor - 1) * 100, 1)
+    tramer_adjustment_pct = round(-tramer_penalty * 100, 1)
+    tramer_amount_ratio_pct = (
+        round(target.tramer_amount / preliminary_reference_value * 100, 1)
+        if target.tramer_amount is not None and preliminary_reference_value > 0
+        else None
+    )
     km_adjustment_pct_per_10k = (
         round((km_price_factor_per_10k - 1) * 100, 2) if normalize_km else 0.0
     )
@@ -235,7 +271,7 @@ def valuate_manual_comparables(
         )
     if damage_adjustment_pct < 0:
         explanation.append(
-            "Ağır hasar kaydı ve seçilen kaporta parçalarına göre "
+            "Ağır hasar, Tramer kaydı ve seçilen kaporta parçalarına göre "
             f"yaklaşık %{abs(damage_adjustment_pct):.1f} kondisyon düzeltmesi uygulandı"
         )
         explanation.append(
@@ -253,6 +289,21 @@ def valuate_manual_comparables(
             explanation.append(f"Kaporta seçimi: {selected_text} parça")
     if target.heavy_damage:
         explanation.append("Araçta ağır hasar kaydı olduğu beyan edildi")
+    if target.tramer_record:
+        if target.tramer_amount is None:
+            explanation.append(
+                "Tramer/hasar kaydı var; tutar bilinmediği için sınırlı belirsizlik düzeltmesi uygulandı"
+            )
+        elif tramer_adjustment_pct < 0:
+            explanation.append(
+                f"{target.tramer_amount:,} TL Tramer tutarı emsal değerinin yaklaşık "
+                f"%{tramer_amount_ratio_pct:.1f}'i; çakışan kaporta etkileri düşüldükten sonra "
+                f"ek %{abs(tramer_adjustment_pct):.1f} düzeltme uygulandı"
+            )
+        elif target.heavy_damage:
+            explanation.append(
+                "Tramer tutarı ikinci kez ayrıca düşülmedi; ağır hasar etkisinin içinde değerlendirildi"
+            )
     if rejected_indexes:
         explanation.append(
             f"{len(rejected_indexes)} belirgin fiyat aykırısı hesaplamadan çıkarıldı"
@@ -289,6 +340,17 @@ def valuate_manual_comparables(
         risk_flags.append(
             "Ağır hasar kaydı veya kritik değişen parçalar bulunuyor; şasi ve onarım kalitesi fiyatı bu yaklaşık düzeltmeden daha fazla etkileyebilir."
         )
+    if target.tramer_record:
+        if risk_level == "normal":
+            risk_level = "caution"
+        if target.tramer_amount is None:
+            risk_flags.append(
+                "Tramer kaydı beyan edildi ancak tutarı bilinmiyor; SBM kaydı ve varsa eksper raporuyla doğrulayın."
+            )
+        else:
+            risk_flags.append(
+                "Tramer tutarı tek başına hasarın kapsamını veya güncel değer kaybını göstermez; kaza tarihi, parça listesi ve onarım kalitesini doğrulayın."
+            )
 
     return ManualValuation(
         predicted_price=predicted_price,
@@ -299,6 +361,8 @@ def valuate_manual_comparables(
         confidence=confidence,
         undamaged_predicted_price=undamaged_predicted_price,
         damage_adjustment_pct=damage_adjustment_pct,
+        tramer_adjustment_pct=tramer_adjustment_pct,
+        tramer_amount_ratio_pct=tramer_amount_ratio_pct,
         km_adjustment_pct_per_10k=km_adjustment_pct_per_10k,
         suspicious_price_threshold=suspicious_price_threshold,
         risk_level=risk_level,
