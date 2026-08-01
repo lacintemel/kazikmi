@@ -37,6 +37,7 @@ async def get_capabilities() -> dict[str, bool]:
         "offline_reference_analysis": (
             reference_settings.enabled and reference_settings.path.is_file()
         ),
+        "market_watch": reference_settings.enabled and reference_settings.path.is_file(),
         "automated_marketplace_access": False,
         "price_alerts": False,
     }

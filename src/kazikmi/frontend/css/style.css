@@ -1976,6 +1976,48 @@ body {
     box-shadow: none;
 }
 
+.site-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    padding: 3px;
+    border: 1px solid var(--line-strong);
+    background: #f4f0e7;
+}
+
+.site-nav a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 7px 12px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.site-nav a:hover,
+.site-nav a:focus-visible {
+    color: var(--ink);
+    outline: none;
+}
+
+.site-nav a.active {
+    color: #fff;
+    background: var(--ink);
+}
+
+.site-nav a span {
+    padding: 1px 4px;
+    color: #fff;
+    background: var(--brand);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 8px;
+    letter-spacing: .04em;
+}
+
 .hero {
     position: relative;
     padding: 70px 0 105px;
@@ -2263,6 +2305,54 @@ body {
     padding: 0;
     margin: 0;
     border: 0;
+}
+
+.condition-record-fields {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: end;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    max-width: 540px;
+}
+
+.tramer-amount-field {
+    display: grid;
+    gap: 4px;
+    width: 178px;
+}
+
+.tramer-amount-field[hidden] { display: none; }
+
+.tramer-amount-field > span:first-child {
+    color: var(--ink-soft);
+    font-size: 11px;
+    font-weight: 750;
+}
+
+.tramer-amount-field .input-addon {
+    height: 37px;
+    background: #fff;
+}
+
+.tramer-amount-field .input-addon input {
+    min-width: 0;
+    height: 35px;
+    padding: 0 8px;
+    border-color: var(--ink);
+    font-size: 12px;
+}
+
+.tramer-amount-field .input-addon b {
+    padding-right: 8px;
+    color: var(--brand);
+    font-size: 10px;
+}
+
+.tramer-amount-field small {
+    color: var(--muted);
+    font-size: 9px;
 }
 
 .heavy-damage-field legend {
@@ -2567,6 +2657,32 @@ body {
     border-radius: 3px;
 }
 
+.tramer-summary {
+    display: grid;
+    gap: 5px;
+    padding: 11px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+}
+
+.tramer-summary > span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.tramer-summary small {
+    color: var(--muted);
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: .1em;
+}
+
+.tramer-summary b { color: var(--green); font-size: 12px; }
+.tramer-summary.has-record b { color: var(--replaced); }
+.tramer-summary p { margin: 0; color: var(--muted); font-size: 9px; line-height: 1.4; }
+
 .condition-impact-preview span {
     color: rgba(255, 255, 255, .68);
     font-size: 9px;
@@ -2795,6 +2911,25 @@ body {
         height: 64px;
     }
 
+    .header-meta {
+        display: none;
+    }
+
+    .site-nav {
+        gap: 1px;
+        margin-left: 0;
+    }
+
+    .site-nav a {
+        min-height: 31px;
+        padding: 6px 8px;
+        font-size: 10px;
+    }
+
+    .site-nav a span {
+        display: none;
+    }
+
     .hero {
         padding: 49px 0 68px;
     }
@@ -2836,6 +2971,12 @@ body {
 
     .heavy-damage-field {
         align-self: flex-start;
+    }
+
+    .condition-record-fields {
+        align-self: stretch;
+        justify-content: flex-start;
+        max-width: none;
     }
 
     .heavy-damage-field legend {
