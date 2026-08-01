@@ -14,6 +14,7 @@ Kaynak dosya değiştirilmedi.
 | Referans dönemi | 2026-06 |
 | Medyan tahmini fiyat | 686.000 TL |
 | Yüksek / orta / düşük kaynak güveni | 31.573 / 8.093 / 7.613 |
+| İlk fiyat geçmişi | 620 gösterge / 1.240 dönem kaydı |
 
 ## Veri sınırı
 
@@ -22,9 +23,10 @@ Sağlanan temizleme raporuna göre Haziran 2025 ilan verisinin 2026 emsalleri ve
 BETAM endeksleriyle güncellenmiş tahminidir. Uygulama bu nedenle sonucu “canlı
 piyasa” veya “gerçekleşmiş satış” olarak adlandırmaz ve güveni `%82` ile sınırlar.
 
-Aşağıdaki hedef-türevli alanlar özellik olarak kullanılmaz:
+Aşağıdaki hedef-türevli alanlar değerleme özelliği olarak kullanılmaz:
 
-- 2025 ham/orijinal fiyatı
+- 2025 ham/orijinal fiyatı (`fiyat_2025_orijinal`, yalnızca Araç Piyasası
+  ekranındaki dönem farkı için `previous_price` adıyla saklanır)
 - 2026 ağır hasarsız, alt ve üst tahminleri
 - eşleşme seviyesi, emsal sayısı ve fiyat güveni
 - ağır hasar oranı ve sentetik ağır hasar etiketi
@@ -33,6 +35,11 @@ Aşağıdaki hedef-türevli alanlar özellik olarak kullanılmaz:
 Paket, motor, boya ve değişen alanlarındaki eksikler korunur; bilinmeyen değerler
 sıfır gözlem gibi sunulmaz. Kaynağın bütün satırları aynı döneme ait olduğundan
 gerçek zamansal doğrulama mümkün değildir.
+
+Piyasa grafiği bu sınıra uygun olarak yalnızca `2025` ve `2026-06` noktalarını
+gösterir; aradaki ayları tahmin ederek doldurmaz. Yeni dönemli kaynak her içe
+aktarıldığında `data/market_history.csv.gz` mevcut dönemleri koruyup yeni
+marka/model medyanlarını ekler.
 
 ## Model deneyi
 

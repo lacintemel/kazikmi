@@ -16,13 +16,14 @@ from fastapi.staticfiles import StaticFiles
 
 from kazikmi import __version__
 from kazikmi.api.middleware import AnalysisRateLimitMiddleware
-from kazikmi.api.routes import admin, analyze, health, listings, product
+from kazikmi.api.routes import admin, analyze, health, listings, market, product
 from kazikmi.config import get_settings
 from kazikmi.db import dispose_engine
 from kazikmi.models.listing import Listing, ListingFeatures  # noqa: F401
 from kazikmi.models.operations import (  # noqa: F401
     AnalysisEvent,
     AnalysisFeedback,
+    MarketInteraction,
     ModelRun,
     PipelineRun,
     PriceAlert,
@@ -84,6 +85,7 @@ app.add_middleware(
 app.include_router(health.router, tags=["Health"])
 app.include_router(analyze.router, prefix="/api/v1", tags=["Analysis"])
 app.include_router(listings.router, prefix="/api/v1", tags=["Listings"])
+app.include_router(market.router, prefix="/api/v1", tags=["Market"])
 app.include_router(product.router, prefix="/api/v1", tags=["Product"])
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
 
@@ -101,3 +103,9 @@ async def serve_frontend():
 async def serve_promo():
     """Serve the self-playing MVP product demo preview."""
     return FileResponse(str(FRONTEND_DIR / "promo.html"))
+
+
+@app.get("/piyasa", include_in_schema=False)
+async def serve_market():
+    """Serve the vehicle market watch screen."""
+    return FileResponse(str(FRONTEND_DIR / "market.html"))

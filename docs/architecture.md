@@ -8,14 +8,14 @@ erişmez.
 
 ```text
 Kaynak 50K CSV ─> güvenli importer ─> reference_market.csv.gz
-                                             │
-Hedef araç formu ─> POST /reference-analysis ┤
-                                             ├─> en yakın yerel emsalleri seç
-Emsal satırları/CSV ─> POST /manual-analysis ┤
-                                             ├─> aykırıları filtrele
-                                             ├─> medyan + Q1/Q3 + güven
-                                             ├─> aynı segment / ucuz / üst segment öner
-                                             └─> sonuç / kaydet / karşılaştır
+                       │              └> market_history.csv.gz (dönem ekler)
+                       │
+Hedef araç formu ─> POST /reference-analysis ─> en yakın yerel emsaller
+Emsal satırları ──> POST /manual-analysis ─────> medyan + Q1/Q3 + güven
+Piyasa ekranı ────> GET /market/discover ──────> bütçe alternatifleri
+                ├─> GET /market/history ───────> gerçek dönem grafiği
+                ├─> GET /market/quotes ────────> takip listesi yenileme
+                └─> POST /market/events ───────> gerçek popülerlik sayaçları
 ```
 
 ## Güvenlik sınırı
@@ -26,7 +26,8 @@ Emsal satırları/CSV ─> POST /manual-analysis ┤
 - Crawl, tek ilan scrape ve fiyat alarmı Celery görevleri kapalı ayarda `disabled`
   sonucu döndürür.
 - Ürün yetenekleri endpoint'i `automated_marketplace_access=false` ve
-  `price_alerts=false` bildirir.
+  `price_alerts=false` bildirir; yerel artefakt hazırsa `market_watch=true`
+  döndürür.
 - `reference-analysis` yalnızca yerel sıkıştırılmış CSV'yi okur ve hiçbir URL'yi
   çağırmaz.
 - Referans URL'leri yalnızca `http/https` biçiminde doğrulanır; hiçbir backend
@@ -70,16 +71,22 @@ geçmişi veride bulunmadığından öneriler kesin güvenilirlik iddiası taş�
 src/kazikmi/
 ├── api/
 │   ├── routes/analyze.py       # Kapalı otomatik + çevrimdışı + manuel analiz
+│   ├── routes/market.py        # Arama, keşif, geçmiş, takip ve popülerlik
 │   ├── routes/product.py       # Geri bildirim ve yetenekler
 │   └── schemas.py              # Hedef araç ve emsal sözleşmeleri
 ├── frontend/
 │   ├── index.html              # Hazır veri, manuel giriş ve CSV arayüzü
+│   ├── market.html             # Araç Piyasası takip ekranı
 │   ├── js/app.js               # Form, CSV, sonuç ve karşılaştırma
-│   └── css/style.css
+│   ├── js/market.js            # Keşif, kıyas, takip, grafik ve piyasa tahtası
+│   ├── css/style.css
+│   └── css/market.css           # Piyasa ekranına özel responsive katman
 ├── ml/manual_valuation.py      # Robust, ağsız değerleme
+├── ml/market_watch.py          # Fiyat endeksi, keşif, geçmiş ve sıralama
 ├── ml/reference_market.py      # Yerel emsal seçimi
 ├── recommendation/offline_market.py # Bütçe ve segment önerileri
-├── models/operations.py        # Analiz olayı ve geri bildirim
+├── models/operations.py        # Analiz ve piyasa etkileşim olayları
+├── db/local_market.py          # PostgreSQL yokken yerel olay sayacı
 ├── ingestion/                  # Varsayılan olarak devre dışı eski bileşenler
 └── queue/                      # Yerel MVP'de başlatılmayan görevler
 
@@ -103,5 +110,6 @@ Yerel MVP'de `celery-worker` ve `celery-beat` gerekli değildir.
 .venv/bin/ruff check src tests
 .venv/bin/mypy src
 node --check src/kazikmi/frontend/js/app.js
+node --check src/kazikmi/frontend/js/market.js
 .venv/bin/alembic upgrade head --sql
 ```

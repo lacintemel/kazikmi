@@ -31,6 +31,32 @@ Sonuç bir ekspertiz veya kesin satış değeri değildir. Hazır veri yolu 2026
 referans dönemine endekslenmiş tahminleri, manuel yol ise kullanıcının seçtiği
 emsalleri şeffaf biçimde özetler.
 
+## Araç Piyasası
+
+`/piyasa` sayfası araç fiyatlarını borsa tahtasına benzeyen tek bir ekranda
+özetler. Üst arama alanı yerel katalogdaki 74 marka ve 536 modelin tamamına
+ulaşır. Başlangıç listesinde 2025 Türkiye ikinci el ilan yoğunluğunda öne çıkan
+10 marka yer alır; marka satırı açıldığında referans veride en yoğun üç modeli
+gösterilir.
+
+Aynı sayfadaki Bütçe Radarı; bütçe, yıl, kilometre, yakıt, vites ve kasa
+filtreleriyle daha ucuz, bütçeye yakın ve en fazla `%30` ek bütçeli model
+grupları üretir. En fazla üç araç tarayıcıda kafa kafaya karşılaştırılabilir.
+Takip listesi de tarayıcıda kalır ve yeni veri içe aktarıldığında kaydedilen
+fiyatla yeni referans fiyat arasındaki farkı gösterir.
+
+Model grafiği yalnızca gerçekten mevcut dönemleri çizer; mevcut veri için iki
+nokta vardır. İçe aktarıcı, sonraki dönemleri `market_history.csv.gz` içinde
+eskileri silmeden biriktirir. Popülerlik yeterli kullanım oluşana kadar referans
+sırayı gösterir; en az 10 seçim ve 3 marka sonrasında son 30 günlük gerçek
+arama seçimi, görüntüleme, karşılaştırma ve takip olaylarına geçer. PostgreSQL
+yokken yerel MVP bu anonim sayaçları SQLite'ta saklar.
+
+Her fiyat aynı modelin yeterli veriye sahip en güncel model yılı kohortunun
+medyanıdır. “Fark”, aynı araç kayıtlarındaki 2025 fiyatıyla 2026-06 tahmini
+fiyat arasındaki medyan değişimi ifade eder. Bu değer canlı fiyat, gerçekleşmiş
+satış veya kısa dönem yatırım getirisi değildir.
+
 ## Güvenli çalışma sınırı
 
 - `POST /api/v1/analyze` otomatik URL analizini `410 Gone` ile reddeder.
@@ -41,7 +67,8 @@ emsalleri şeffaf biçimde özetler.
   sunucu bu adresleri açmaz.
 - Fiyat alarmı manuel MVP'de kapalıdır.
 - Çevrimdışı veri yolu yalnızca `data/reference_market.csv.gz` dosyasını okur.
-- Türetilmiş fiyatı ele veren sütunlar modele veya emsal eşleştirmesine alınmaz;
+- Türetilmiş fiyatı ele veren sütunlar modele veya emsal eşleştirmesine alınmaz.
+  `previous_price` yalnızca `/piyasa` ekranındaki dönem farkı için saklanır;
   kaynakta sentetik ağır hasarlı sayılan 3.311 satır içe aktarılmaz.
 
 ## Sağlanan 50 bin satırlık veriyi hazırlama
@@ -53,8 +80,9 @@ Kaynak CSV değişmeden kalır. Güvenli uygulama kopyasını oluşturmak için:
   /path/to/car_price_prediction_2026_guncel_temizlenmis.csv
 ```
 
-Bu işlem `data/reference_market.csv.gz` ve ayrıntılı denetim raporu olan
-`data/reference_market_audit.json` dosyalarını üretir. İkisi de kaynak veriden
+Bu işlem `data/reference_market.csv.gz`, dönemleri koruyan
+`data/market_history.csv.gz` ve ayrıntılı denetim raporu olan
+`data/reference_market_audit.json` dosyalarını üretir. Üçü de kaynak veriden
 yeniden oluşturulabildiği için Git'e eklenmez.
 
 Sızıntısız model karşılaştırmasını yeniden çalıştırmak için:
@@ -77,7 +105,9 @@ docker compose run --rm api alembic upgrade head
 docker compose up -d api
 ```
 
-Uygulama: `http://localhost:8000`
+Fiyat analizi: `http://localhost:8000`
+
+Araç Piyasası: `http://localhost:8000/piyasa`
 
 API dokümanı: `http://localhost:8000/docs`
 

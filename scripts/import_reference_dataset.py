@@ -18,6 +18,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from kazikmi.ml.market_watch import build_market_snapshot
+
 REQUIRED_COLUMNS = {
     "id",
     "marka",
@@ -35,6 +37,7 @@ REQUIRED_COLUMNS = {
     "boyali_sayisi",
     "kimden",
     "agir_hasar_kaydi_tahmini",
+    "fiyat_2025_orijinal",
     "fiyat",
     "fiyat_eslesme_seviyesi",
     "fiyat_guven",
@@ -60,6 +63,7 @@ OUTPUT_COLUMNS = [
     "damage_level",
     "damage_known",
     "seller_type",
+    "previous_price",
     "price",
     "source_confidence",
     "match_level",
@@ -68,7 +72,6 @@ OUTPUT_COLUMNS = [
 
 LEAKAGE_COLUMNS_EXCLUDED = [
     "fiyat_2025_ham",
-    "fiyat_2025_orijinal",
     "fiyat_2026_agir_hasarsiz_tahmin",
     "fiyat_2026_alt_tahmin",
     "fiyat_2026_ust_tahmin",
@@ -114,7 +117,62 @@ def _damage_level(painted: pd.Series, changed: pd.Series) -> tuple[pd.Series, pd
     return pd.Series(level, index=painted.index, dtype="int64"), known.astype(bool)
 
 
-def import_dataset(source: Path, output: Path, report_path: Path) -> dict[str, object]:
+def _append_market_history(reference_path: Path, history_path: Path) -> int:
+    """Append genuine aggregate periods while retaining earlier imports."""
+    build_market_snapshot.cache_clear()
+    snapshot = build_market_snapshot(str(reference_path.resolve()))
+    rows: list[dict[str, object]] = []
+    for item in snapshot.searchable:
+        common = {
+            "kind": item.kind,
+            "symbol": item.symbol,
+            "brand": item.brand,
+            "model": item.model,
+            "reference_year": item.reference_year,
+            "reference_km": item.reference_km,
+            "sample_count": item.sample_count,
+        }
+        rows.extend(
+            [
+                {
+                    **common,
+                    "period": snapshot.baseline_period,
+                    "price": item.previous_price,
+                    "change_pct": np.nan,
+                    "source": "paired_reference",
+                },
+                {
+                    **common,
+                    "period": item.reference_period,
+                    "price": item.current_price,
+                    "change_pct": item.change_pct,
+                    "source": "snapshot",
+                },
+            ]
+        )
+    history = pd.DataFrame(rows)
+    if history_path.is_file():
+        existing = pd.read_csv(history_path)
+        history = pd.concat([existing, history], ignore_index=True)
+    history = history.drop_duplicates(
+        subset=["kind", "brand", "model", "period"],
+        keep="last",
+    ).sort_values(["brand", "model", "period"], na_position="first")
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    history.to_csv(
+        history_path,
+        index=False,
+        compression={"method": "gzip", "compresslevel": 9, "mtime": 0},
+    )
+    return len(history)
+
+
+def import_dataset(
+    source: Path,
+    output: Path,
+    report_path: Path,
+    history_path: Path | None = None,
+) -> dict[str, object]:
     source = source.resolve()
     if not source.is_file():
         raise FileNotFoundError(f"Kaynak CSV bulunamadı: {source}")
@@ -134,6 +192,9 @@ def import_dataset(source: Path, output: Path, report_path: Path) -> dict[str, o
         & _clean_text(safe["seri"]).notna()
         & pd.to_numeric(safe["yil"], errors="coerce").between(1950, 2100)
         & pd.to_numeric(safe["kilometre"], errors="coerce").between(0, 2_000_000)
+        & pd.to_numeric(safe["fiyat_2025_orijinal"], errors="coerce").between(
+            1, 100_000_000
+        )
         & pd.to_numeric(safe["fiyat"], errors="coerce").between(1, 100_000_000)
     )
     invalid_required = int((~required_valid).sum())
@@ -163,6 +224,7 @@ def import_dataset(source: Path, output: Path, report_path: Path) -> dict[str, o
             "damage_level": damage_level,
             "damage_known": damage_known,
             "seller_type": _clean_text(safe["kimden"]),
+            "previous_price": _integer(safe["fiyat_2025_orijinal"]),
             "price": _integer(safe["fiyat"]),
             "source_confidence": _clean_text(safe["fiyat_guven"]),
             "match_level": _clean_text(safe["fiyat_eslesme_seviyesi"]),
@@ -177,6 +239,9 @@ def import_dataset(source: Path, output: Path, report_path: Path) -> dict[str, o
         index=False,
         compression={"method": "gzip", "compresslevel": 9, "mtime": 0},
     )
+    history_rows = (
+        _append_market_history(output, history_path) if history_path is not None else 0
+    )
 
     generated_at = datetime.now(UTC).replace(microsecond=0).isoformat()
     report: dict[str, object] = {
@@ -187,6 +252,7 @@ def import_dataset(source: Path, output: Path, report_path: Path) -> dict[str, o
         "output_sha256": _sha256(output),
         "input_rows": input_rows,
         "output_rows": len(output_frame),
+        "market_history_rows": history_rows,
         "excluded_rows": {
             "synthetic_heavy_damage": int(synthetic_heavy.sum()),
             "invalid_required_fields": invalid_required,
@@ -213,6 +279,12 @@ def import_dataset(source: Path, output: Path, report_path: Path) -> dict[str, o
             "packages": int(output_frame["package"].nunique()),
         },
         "excluded_leakage_columns": LEAKAGE_COLUMNS_EXCLUDED,
+        "display_only_columns": {
+            "previous_price": (
+                "Yalnızca piyasa ekranındaki 2025→2026 değişimini göstermek için "
+                "saklanır; değerleme modeli ve emsal seçiminde kullanılmaz."
+            )
+        },
         "limitations": [
             "Fiyatlar doğrudan gözlenmiş 2026 satışları değil, sağlanan çalışmanın tahminleridir.",
             "Tüm kayıtlar aynı referans döneminde olduğundan zamansal doğrulama yapılamaz.",
@@ -243,8 +315,14 @@ def main() -> None:
         default=Path("data/reference_market_audit.json"),
         help="İçe aktarma ve veri kalitesi raporu",
     )
+    parser.add_argument(
+        "--market-history",
+        type=Path,
+        default=Path("data/market_history.csv.gz"),
+        help="Daha önceki dönemleri koruyan model/marka fiyat geçmişi",
+    )
     args = parser.parse_args()
-    report = import_dataset(args.source, args.output, args.report)
+    report = import_dataset(args.source, args.output, args.report, args.market_history)
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

@@ -99,6 +99,8 @@ class ReferenceDataSettings(BaseSettings):
 
     enabled: bool = True
     path: Path = Path("./data/reference_market.csv.gz")
+    market_history_path: Path = Path("./data/market_history.csv.gz")
+    market_activity_path: Path = Path("./data/market_activity.sqlite3")
     min_peers: int = Field(default=3, ge=3, le=20)
     max_peers: int = Field(default=15, ge=3, le=50)
 

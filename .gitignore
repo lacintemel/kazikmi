@@ -49,4 +49,5 @@ data/debug_snapshots/
 # Reproducible local reference-market artifacts
 data/reference_market.csv.gz
 data/reference_market_audit.json
+data/market_history.csv.gz
 data/reference_model_benchmark.json
