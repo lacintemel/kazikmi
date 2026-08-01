@@ -11,6 +11,8 @@ def _vehicle(
     damage_level: int = 0,
     heavy_damage: bool = False,
     body_condition: dict[str, str] | None = None,
+    tramer_record: bool = False,
+    tramer_amount: int | None = None,
 ) -> ManualVehicle:
     return ManualVehicle(
         price=price,
@@ -19,6 +21,8 @@ def _vehicle(
         damage_level=damage_level,
         heavy_damage=heavy_damage,
         body_condition=body_condition,
+        tramer_record=tramer_record,
+        tramer_amount=tramer_amount,
     )
 
 
@@ -149,3 +153,54 @@ def test_heavy_damage_record_is_a_binary_condition_penalty():
     assert result.predicted_price == 1_320_000
     assert result.damage_adjustment_pct == -12.0
     assert any("ağır hasar kaydı" in item.lower() for item in result.explanation_tr)
+
+
+def test_tramer_amount_adds_a_capped_peer_relative_penalty():
+    comparables = [_vehicle(1_500_000), _vehicle(1_500_000), _vehicle(1_500_000)]
+    result = valuate_manual_comparables(
+        _vehicle(
+            1_400_000,
+            tramer_record=True,
+            tramer_amount=150_000,
+        ),
+        comparables,
+    )
+
+    assert result.undamaged_predicted_price == 1_500_000
+    assert result.predicted_price == 1_462_000
+    assert result.tramer_adjustment_pct == -2.5
+    assert result.tramer_amount_ratio_pct == 10.0
+    assert result.risk_level == "caution"
+    assert any("tek başına" in warning for warning in result.risk_flags)
+
+
+def test_unknown_tramer_amount_reduces_confidence_and_value_conservatively():
+    comparables = [_vehicle(1_500_000), _vehicle(1_500_000), _vehicle(1_500_000)]
+    clean = valuate_manual_comparables(_vehicle(1_400_000), comparables)
+    unknown = valuate_manual_comparables(
+        _vehicle(1_400_000, tramer_record=True),
+        comparables,
+    )
+
+    assert unknown.predicted_price == 1_485_000
+    assert unknown.tramer_adjustment_pct == -1.0
+    assert unknown.confidence < clean.confidence
+    assert any("tutarı bilinmiyor" in warning for warning in unknown.risk_flags)
+
+
+def test_tramer_is_not_charged_again_when_heavy_damage_is_selected():
+    comparables = [_vehicle(1_500_000), _vehicle(1_500_000), _vehicle(1_500_000)]
+    result = valuate_manual_comparables(
+        _vehicle(
+            1_300_000,
+            heavy_damage=True,
+            tramer_record=True,
+            tramer_amount=500_000,
+        ),
+        comparables,
+    )
+
+    assert result.predicted_price == 1_320_000
+    assert result.damage_adjustment_pct == -12.0
+    assert result.tramer_adjustment_pct == 0.0
+    assert any("ikinci kez" in item for item in result.explanation_tr)
