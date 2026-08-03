@@ -105,6 +105,12 @@ async def serve_promo():
     return FileResponse(str(FRONTEND_DIR / "promo.html"))
 
 
+@app.get("/piyasa-tanitim", include_in_schema=False)
+async def serve_market_promo():
+    """Serve the self-playing vehicle-market product demo preview."""
+    return FileResponse(str(FRONTEND_DIR / "market_promo.html"))
+
+
 @app.get("/piyasa", include_in_schema=False)
 async def serve_market():
     """Serve the vehicle market watch screen."""
