@@ -34,7 +34,9 @@ dependencies = [
     "catboost>=1.2",
     "lightgbm>=4.0",
     "scikit-learn>=1.4",
-    "shap>=0.44",
+    "shap==0.52.0",
+    "numba>=0.61",
+    "llvmlite>=0.45.1,<0.49",
     "pandas>=2.1",
     "numpy>=1.26",
 
