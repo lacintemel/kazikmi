@@ -25,5 +25,6 @@ dependencies = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+
 [tool.vercel]
 entrypoint = "src.kazikmi.api.app:app"
