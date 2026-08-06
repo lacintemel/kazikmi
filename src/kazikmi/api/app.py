@@ -4,13 +4,11 @@ FastAPI application factory and configuration.
 Entry point for the API server:
     uvicorn kazikmi.api.app:app --host 0.0.0.0 --port 8000 --reload
 """
-
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 # Vercel, src klasörünü otomatik olarak Python import yoluna eklemeyebilir.
-# Bu satırlar "ModuleNotFoundError: No module named 'kazikmi'" hatasını düzeltir.
 SRC_DIR = Path(__file__).resolve().parents[2]
 
 if str(SRC_DIR) not in sys.path:
