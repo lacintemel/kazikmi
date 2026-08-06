@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "kazikmi"
 version = "0.1.0"
 description = "AI-powered vehicle price analysis and recommendation system"
-requires-python = ">=3.11"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     # HTTP & Scraping
     "httpx[http2]>=0.27",
