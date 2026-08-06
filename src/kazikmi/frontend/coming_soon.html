@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Kazık mı? — Bağımsız araç fiyat analizi platformu çok yakında hizmetinizde.">
+    <meta name="theme-color" content="#0f1419">
+    <title>Kazık mı? — Çok Yakında</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2218%22 fill=%22%231d252b%22/><circle cx=%2278%22 cy=%2222%22 r=%2210%22 fill=%22%23f25f3a%22/><text x=%2248%22 y=%2268%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22 font-size=%2254%22 font-weight=%22700%22>K</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,700;1,500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #0f1419;
+            --bg-card: rgba(255, 255, 255, .04);
+            --ink: #f0f2f5;
+            --ink-muted: #8b9ab0;
+            --accent: #f25f3a;
+            --accent-soft: rgba(242, 95, 58, .12);
+            --glow: rgba(242, 95, 58, .25);
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            color: var(--ink);
+            background: var(--bg);
+            font-family: 'Inter', ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        /* ── Hero background ── */
+        .hero-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background:
+                url('/static/coming_soon_hero.jpg') center / cover no-repeat;
+            filter: brightness(.35) saturate(.7);
+        }
+
+        .hero-backdrop::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                180deg,
+                rgba(15, 20, 25, .3) 0%,
+                rgba(15, 20, 25, .6) 40%,
+                rgba(15, 20, 25, .95) 100%
+            );
+        }
+
+        /* ── Content wrapper ── */
+        .content {
+            position: relative;
+            z-index: 1;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 24px;
+            min-height: 100dvh;
+        }
+
+        /* ── Brand ── */
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 60px;
+            animation: fadeDown .8s ease-out both;
+        }
+
+        .brand-mark {
+            position: relative;
+            display: grid;
+            place-items: center;
+            width: 46px;
+            height: 46px;
+            background: #1d252b;
+            border-radius: 12px;
+            color: #fff;
+            font-size: 22px;
+            font-weight: 800;
+            box-shadow:
+                0 0 0 1px rgba(255, 255, 255, .08),
+                0 4px 20px rgba(0, 0, 0, .3);
+        }
+
+        .brand-mark span {
+            position: absolute;
+            top: 7px;
+            right: 7px;
+            width: 9px;
+            height: 9px;
+            background: var(--accent);
+            border-radius: 50%;
+        }
+
+        .brand-name {
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -.02em;
+        }
+
+        .brand-name small {
+            display: block;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--ink-muted);
+            letter-spacing: .04em;
+            text-transform: uppercase;
+        }
+
+        /* ── Main heading ── */
+        .headline {
+            text-align: center;
+            max-width: 720px;
+            animation: fadeUp 1s ease-out .2s both;
+        }
+
+        .headline h1 {
+            font-family: 'Playfair Display', Georgia, serif;
+            font-size: clamp(40px, 6vw, 72px);
+            font-weight: 700;
+            line-height: 1.05;
+            letter-spacing: -.04em;
+        }
+
+        .headline h1 em {
+            display: block;
+            margin-top: 6px;
+            color: var(--accent);
+            font-family: 'Playfair Display', Georgia, serif;
+            font-style: italic;
+            font-weight: 500;
+            letter-spacing: -.03em;
+        }
+
+        .headline p {
+            margin-top: 28px;
+            color: var(--ink-muted);
+            font-size: 17px;
+            line-height: 1.7;
+            max-width: 520px;
+            margin-inline: auto;
+        }
+
+        /* ── Feature pills ── */
+        .features {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 40px;
+            animation: fadeUp 1s ease-out .5s both;
+        }
+
+        .feature-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            background: var(--bg-card);
+            border: 1px solid rgba(255, 255, 255, .06);
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--ink-muted);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: border-color .3s, color .3s;
+        }
+
+        .feature-pill:hover {
+            border-color: rgba(242, 95, 58, .25);
+            color: var(--ink);
+        }
+
+        .feature-pill i {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+            flex-shrink: 0;
+        }
+
+        /* ── Divider ── */
+        .divider {
+            width: 48px;
+            height: 2px;
+            margin: 52px auto 0;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+            border-radius: 2px;
+            animation: fadeUp 1s ease-out .7s both;
+        }
+
+        /* ── Status badge ── */
+        .status {
+            margin-top: 36px;
+            animation: fadeUp 1s ease-out .9s both;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 24px;
+            background: var(--accent-soft);
+            border: 1px solid rgba(242, 95, 58, .2);
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--accent);
+            letter-spacing: .02em;
+        }
+
+        .status-dot {
+            position: relative;
+            width: 8px;
+            height: 8px;
+        }
+
+        .status-dot::before,
+        .status-dot::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: var(--accent);
+        }
+
+        .status-dot::after {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        /* ── Footer ── */
+        .footer {
+            position: relative;
+            z-index: 1;
+            padding: 24px;
+            text-align: center;
+            color: rgba(139, 154, 176, .5);
+            font-size: 12px;
+            letter-spacing: .02em;
+        }
+
+        /* ── Floating particles ── */
+        .particles {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: rgba(242, 95, 58, .3);
+            border-radius: 50%;
+            animation: float linear infinite;
+        }
+
+        .particle:nth-child(1)  { left: 12%; top: 20%;  animation-duration: 18s; animation-delay: 0s; }
+        .particle:nth-child(2)  { left: 35%; top: 65%;  animation-duration: 22s; animation-delay: 3s; }
+        .particle:nth-child(3)  { left: 68%; top: 30%;  animation-duration: 20s; animation-delay: 1s; }
+        .particle:nth-child(4)  { left: 82%; top: 70%;  animation-duration: 25s; animation-delay: 5s; }
+        .particle:nth-child(5)  { left: 50%; top: 45%;  animation-duration: 16s; animation-delay: 2s; }
+        .particle:nth-child(6)  { left: 22%; top: 80%;  animation-duration: 21s; animation-delay: 4s; }
+        .particle:nth-child(7)  { left: 90%; top: 15%;  animation-duration: 19s; animation-delay: 6s; }
+        .particle:nth-child(8)  { left: 45%; top: 90%;  animation-duration: 23s; animation-delay: 1s; }
+
+        /* ── Animations ── */
+        @keyframes fadeDown {
+            from { opacity: 0; transform: translateY(-16px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0; transform: scale(2.8); }
+        }
+
+        @keyframes float {
+            0%   { transform: translate(0, 0) scale(1); opacity: 0; }
+            10%  { opacity: 1; }
+            90%  { opacity: 1; }
+            100% { transform: translate(calc(var(--dx, 40px)), calc(var(--dy, -120px))) scale(.4); opacity: 0; }
+        }
+
+        .particle:nth-child(odd)  { --dx: 60px;  --dy: -150px; }
+        .particle:nth-child(even) { --dx: -40px; --dy: -100px; }
+        .particle:nth-child(3n)   { width: 3px; height: 3px; background: rgba(242, 95, 58, .15); }
+
+        /* ── Responsive ── */
+        @media (max-width: 640px) {
+            .brand { margin-bottom: 44px; }
+            .headline p { font-size: 15px; }
+            .features { gap: 8px; }
+            .feature-pill { padding: 8px 14px; font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="hero-backdrop" aria-hidden="true"></div>
+
+    <div class="particles" aria-hidden="true">
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+    </div>
+
+    <div class="content">
+        <div class="brand">
+            <div class="brand-mark" aria-hidden="true">K<span></span></div>
+            <div class="brand-name">
+                Kazık mı?
+                <small>Bağımsız Araç Fiyat Analizi</small>
+            </div>
+        </div>
+
+        <div class="headline">
+            <h1>
+                Çok yakında
+                <em>hizmetinizdeyiz.</em>
+            </h1>
+            <p>İkinci el araç fiyatlarını bağımsız verilerle analiz eden platformumuz son hazırlıklarını tamamlıyor. Piyasa takibi, fiyat kontrolü ve emsal karşılaştırması — hepsi tek ekranda.</p>
+        </div>
+
+        <div class="features">
+            <span class="feature-pill"><i aria-hidden="true"></i>Fiyat Analizi</span>
+            <span class="feature-pill"><i aria-hidden="true"></i>Araç Piyasası</span>
+            <span class="feature-pill"><i aria-hidden="true"></i>Emsal Karşılaştırma</span>
+            <span class="feature-pill"><i aria-hidden="true"></i>Kondisyon Değerleme</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="status">
+            <div class="status-badge">
+                <span class="status-dot"></span>
+                Hazırlık aşamasında
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        © 2026 Kazık mı? — Tüm hakları saklıdır.
+    </footer>
+</body>
+</html>

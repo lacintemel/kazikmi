@@ -97,6 +97,12 @@ app.include_router(market.router, prefix="/api/v1", tags=["Market"])
 app.include_router(product.router, prefix="/api/v1", tags=["Product"])
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
 
+# ── Coming-soon mode ─────────────────────────────────────────────
+# Set to True to show the "coming soon" page on every frontend route
+# and block public API access.  Flip to False when ready to launch.
+COMING_SOON = True
+# ─────────────────────────────────────────────────────────────────
+
 # Frontend: Serve static files and SPA
 app.mount(
     "/static",
@@ -104,26 +110,36 @@ app.mount(
     name="static",
 )
 
+_COMING_SOON_FILE = str(FRONTEND_DIR / "coming_soon.html")
+
 
 @app.get("/", include_in_schema=False)
 async def serve_frontend():
     """Serve the main frontend page."""
+    if COMING_SOON:
+        return FileResponse(_COMING_SOON_FILE)
     return FileResponse(str(FRONTEND_DIR / "index.html"))
 
 
 @app.get("/promo", include_in_schema=False)
 async def serve_promo():
     """Serve the self-playing MVP product demo preview."""
+    if COMING_SOON:
+        return FileResponse(_COMING_SOON_FILE)
     return FileResponse(str(FRONTEND_DIR / "promo.html"))
 
 
 @app.get("/piyasa-tanitim", include_in_schema=False)
 async def serve_market_promo():
     """Serve the self-playing vehicle-market product demo preview."""
+    if COMING_SOON:
+        return FileResponse(_COMING_SOON_FILE)
     return FileResponse(str(FRONTEND_DIR / "market_promo.html"))
 
 
 @app.get("/piyasa", include_in_schema=False)
 async def serve_market():
     """Serve the vehicle market watch screen."""
+    if COMING_SOON:
+        return FileResponse(_COMING_SOON_FILE)
     return FileResponse(str(FRONTEND_DIR / "market.html"))
