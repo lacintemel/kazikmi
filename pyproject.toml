@@ -20,6 +20,7 @@ dependencies = [
     "numpy>=1.26",
     "scikit-learn>=1.4",
     "rapidfuzz>=3.5",
+    "redis>=5.0",
 ]
 
 [tool.setuptools.packages.find]
