@@ -1130,6 +1130,15 @@ a {
 
 .explanation-list {
     margin-top: 9px;
+    padding-left: 18px;
+    list-style: disc;
+}
+
+.explanation-list li {
+    margin-bottom: 3px;
+    line-height: 1.5;
+    color: var(--ink-muted, #8a8f98);
+    font-size: 12px;
 }
 
 .price-risk-alert {
@@ -2056,16 +2065,22 @@ body {
 
 .hero h1 {
     color: var(--ink);
-    font-family: "Arial Narrow", "Avenir Next Condensed", "Helvetica Neue", sans-serif;
+    font-family: Georgia, "Times New Roman", serif;
     font-size: clamp(44px, 5.1vw, 70px);
-    font-weight: 850;
+    font-weight: 800;
     line-height: .98;
     letter-spacing: -.055em;
 }
 
 .hero h1 span {
+    display: inline-block;
+    margin-top: 6px;
     color: var(--brand);
-    border-bottom: 5px solid var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-weight: 500;
+    letter-spacing: -.045em;
+    border-bottom: none;
 }
 
 .hero-lead {
@@ -2944,7 +2959,7 @@ body {
     }
 
     .hero h1 span {
-        border-bottom-width: 3px;
+        margin-top: 4px;
     }
 
     .hero-benefits {

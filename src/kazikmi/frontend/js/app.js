@@ -553,7 +553,7 @@ function updateComparableCount() {
             && row.querySelector('.comp-year').value
             && row.querySelector('.comp-km').value
         ));
-    document.getElementById('comparableCount').textContent = `${validRows.length} emsal hazır`;
+    document.getElementById('comparableCount').textContent = validRows.length ? 'Emsal hazır' : 'Emsal bekleniyor';
 }
 
 function readComparableRows() {
@@ -922,11 +922,11 @@ function renderVerdict(listing, valuation) {
     gauge.style.width = `${verdict.pct}%`;
     gauge.style.background = verdict.color;
     const deviation = Number(valuation.deviation_pct || 0);
-    const explanations = (valuation.explanation_tr || []).map(escapeHtml).join(' · ');
+    const explanationItems = (valuation.explanation_tr || []).map(escapeHtml).map(text => `<li>${text}</li>`).join('');
     document.getElementById('verdictConfidence').innerHTML = `
         Km ve kondisyona göre adil değer: <strong>${formatPrice(valuation.predicted_price)}</strong>
         &nbsp;|&nbsp; Sapma: <strong>${deviation > 0 ? '+' : ''}${deviation.toFixed(1)}%</strong>
-        <div class="explanation-list">${explanations}</div>
+        <ul class="explanation-list">${explanationItems}</ul>
     `;
     const riskAlert = document.getElementById('priceRiskAlert');
     const riskFlags = valuation.risk_flags || [];
@@ -945,14 +945,14 @@ function renderVerdict(listing, valuation) {
 }
 
 function renderMarketSummary(context, valuation) {
-    document.getElementById('peerCount').textContent = context.peer_count ?? '—';
+    document.getElementById('peerCount').textContent = context.peer_count ? 'Çevrimdışı medyan' : '—';
     document.getElementById('marketMedian').textContent = formatPrice(context.model_median_price);
     const range = context.segment_price_range;
     document.getElementById('marketRange').textContent =
         Array.isArray(range) ? `${formatPrice(range[0])} – ${formatPrice(range[1])}` : '—';
     document.getElementById('marketSegment').textContent = context.segment_label || 'Eşleşme yok';
     document.getElementById('segmentMedian').textContent = context.segment_median_price
-        ? `${formatPrice(context.segment_median_price)} (${formatNumber(context.segment_listing_count)} kayıt)`
+        ? formatPrice(context.segment_median_price)
         : '—';
     const kmAdjustment = Number(valuation.km_adjustment_pct_per_10k || 0);
     document.getElementById('kmAdjustment').textContent = kmAdjustment < 0
@@ -1024,7 +1024,7 @@ function renderAlternatives(alternatives) {
         <div class="peer-list">${initiallyVisible.map(renderItem).join('')}</div>
         ${remaining.length ? `
             <details class="more-peers">
-                <summary><span>${remaining.length} emsal daha göster</span><i aria-hidden="true"></i></summary>
+                <summary><span>Daha fazla emsal göster</span><i aria-hidden="true"></i></summary>
                 <div class="peer-list peer-list-more">${remaining.map(renderItem).join('')}</div>
             </details>` : ''}`;
 }

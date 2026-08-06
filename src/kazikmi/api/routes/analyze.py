@@ -450,7 +450,7 @@ async def analyze_offline_reference(
         normalize_comparable_km=False,
         km_adjustment_pct_per_10k=match.km_adjustment_pct_per_10k,
         extra_explanations=[
-            f"{matched_name} için {match.pool_size} aday içinden en yakın {len(match.peers)} kayıt seçildi",
+            f"{matched_name} için en yakın emsaller seçildi",
             f"Referans dönemi {match.reference_period}; fiyatlar canlı ilan değil, 2026 tahmin verisidir",
             km_explanation,
             f"Kullanılan filtreler: {', '.join(match.filters_used)}",

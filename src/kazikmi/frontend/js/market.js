@@ -127,7 +127,7 @@ function createIdentity(item, rank = null) {
     name.appendChild(createElement(
         'small',
         '',
-        item.model ? item.brand : `${priceFormatter.format(item.sample_count)} kayıtlık marka endeksi`,
+        item.model ? item.brand : 'Marka endeksi',
     ));
     identity.appendChild(name);
     return identity;
@@ -153,7 +153,7 @@ function createReference(item) {
     cell.appendChild(createElement(
         'small',
         '',
-        `${priceFormatter.format(item.cohort_count)} eşlenmiş araç`,
+        'Eşlenmiş araçlar',
     ));
     return cell;
 }
@@ -265,7 +265,7 @@ async function loadMarketPopularity() {
             renderMarketBoard(payload.top_brands);
             renderTicker(payload.top_brands);
         } else if (payload.event_count > 0) {
-            state.textContent = `${payload.event_count}/${payload.minimum_events} gerçek etkileşim toplandı. ${payload.basis}`;
+            state.textContent = `Etkileşimler toplanıyor. ${payload.basis}`;
         }
     } catch (_error) {
         // The reference ranking remains available when the product database is offline.
@@ -285,7 +285,7 @@ function showInstrument(item, shouldScroll = false, eventType = 'view') {
         `${signedPercent(item.change_pct)} · ${signedPrice(item.change_amount)}`;
     document.getElementById('spotlightVehicle').textContent = referenceLabel(item);
     document.getElementById('spotlightSamples').textContent =
-        `${priceFormatter.format(item.cohort_count)} / ${priceFormatter.format(item.sample_count)}`;
+        '—';
     updateSpotlightActions();
     spotlight.hidden = false;
     loadInstrumentHistory(item);
@@ -350,7 +350,7 @@ async function loadInstrumentHistory(item) {
 function renderHistoryChart(points) {
     const chart = document.getElementById('historyChart');
     chart.replaceChildren();
-    document.getElementById('historyPointCount').textContent = `${points.length} gerçek dönem`;
+    document.getElementById('historyPointCount').textContent = 'Gerçek dönemler';
     if (!points.length) {
         chart.appendChild(createElement('span', '', 'Bu araç için dönem verisi yok.'));
         return;
@@ -578,7 +578,7 @@ async function runBudgetFinder() {
         if (!response.ok) throw new Error(payload.detail || 'Alternatifler bulunamadı');
         renderBudgetResults(payload);
         status.textContent = payload.result_count
-            ? `${payload.result_count} veri destekli alternatif bulundu. Fiyatlar paket değil model grubu medyanıdır.`
+            ? 'Alternatifler bulundu. Fiyatlar paket değil model grubu medyanıdır.'
             : 'Bu filtrelerle yeterli emsal grubu bulunamadı. Bir filtreyi genişletmeyi deneyin.';
     } catch (error) {
         status.className = 'budget-status error';
@@ -626,7 +626,7 @@ function createBudgetOption(option) {
     );
     head.append(identity, createElement('b', '', formatPrice(item.current_price)));
     const chips = createElement('div', 'budget-option-chips');
-    [option.fuel_type, option.transmission, option.body_type, `${item.cohort_count} emsal`]
+    [option.fuel_type, option.transmission, option.body_type]
         .forEach(value => chips.appendChild(createElement('span', '', value)));
     const actions = createElement('div', 'budget-option-actions');
     const inspect = createElement('button', '', 'İncele');
@@ -688,7 +688,6 @@ function renderCompare() {
         [
             ['Yıl / km', referenceLabel(item)],
             ['2025 farkı', signedPercent(item.change_pct)],
-            ['Eşlenmiş araç', priceFormatter.format(item.cohort_count)],
         ].forEach(([label, value]) => {
             const row = document.createElement('span');
             row.append(createElement('span', '', label), createElement('b', '', value));

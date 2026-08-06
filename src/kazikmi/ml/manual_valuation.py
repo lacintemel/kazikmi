@@ -260,7 +260,7 @@ def valuate_manual_comparables(
         round((km_price_factor_per_10k - 1) * 100, 2) if normalize_km else 0.0
     )
     explanation = [
-        f"{len(accepted)} manuel emsalin medyanı kullanıldı",
+        "Çevrimdışı emsallerin medyanı kullanıldı",
         f"Emsal fiyat aralığı {lower_bound:,}–{upper_bound:,} TL",
         "Harici bir siteye otomatik ağ isteği yapılmadı",
     ]
@@ -306,7 +306,7 @@ def valuate_manual_comparables(
             )
     if rejected_indexes:
         explanation.append(
-            f"{len(rejected_indexes)} belirgin fiyat aykırısı hesaplamadan çıkarıldı"
+            "Belirgin fiyat aykırıları hesaplamadan çıkarıldı"
         )
     if len(accepted) < 5:
         explanation.append("Daha güvenilir sonuç için en az 5 benzer emsal ekleyin")
