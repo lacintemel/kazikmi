@@ -5,8 +5,16 @@ Entry point for the API server:
     uvicorn kazikmi.api.app:app --host 0.0.0.0 --port 8000 --reload
 """
 
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
+
+# Vercel, src klasörünü otomatik olarak Python import yoluna eklemeyebilir.
+# Bu satırlar "ModuleNotFoundError: No module named 'kazikmi'" hatasını düzeltir.
+SRC_DIR = Path(__file__).resolve().parents[2]
+
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
 import structlog
 from fastapi import FastAPI
@@ -45,7 +53,6 @@ async def lifespan(app: FastAPI):
     """Application lifespan: startup and shutdown hooks."""
     logger.info("app.starting", version=__version__)
     yield
-    # Shutdown: close DB pool
     await dispose_engine()
     logger.info("app.shutdown")
 
@@ -69,6 +76,7 @@ cors_origins = [
     for origin in get_settings().api.cors_origins.split(",")
     if origin.strip()
 ]
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
@@ -76,6 +84,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 app.add_middleware(
     AnalysisRateLimitMiddleware,
     requests_per_minute=get_settings().api.analyze_requests_per_minute,
@@ -89,8 +98,12 @@ app.include_router(market.router, prefix="/api/v1", tags=["Market"])
 app.include_router(product.router, prefix="/api/v1", tags=["Product"])
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
 
-# ── Frontend: Serve static files and SPA ───────────────────
-app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
+# Frontend: Serve static files and SPA
+app.mount(
+    "/static",
+    StaticFiles(directory=str(FRONTEND_DIR)),
+    name="static",
+)
 
 
 @app.get("/", include_in_schema=False)
