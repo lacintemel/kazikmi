@@ -266,16 +266,11 @@ def valuate_manual_comparables(
     ]
     if normalize_km:
         explanation.append(
-            "Emsal kilometreleri hedef araca göre her 10.000 km için "
-            f"%{abs(km_adjustment_pct_per_10k):.2f} fiyat etkisiyle normalize edildi"
+            "Emsal kilometreleri hedef araca göre normalize edildi"
         )
     if damage_adjustment_pct < 0:
         explanation.append(
-            "Ağır hasar, Tramer kaydı ve seçilen kaporta parçalarına göre "
-            f"yaklaşık %{abs(damage_adjustment_pct):.1f} kondisyon düzeltmesi uygulandı"
-        )
-        explanation.append(
-            "Onarım kalitesi, şasi durumu ve ekspertiz verisi bilinmediği için bu düzeltme yaklaşık değerdir"
+            "Kondisyon durumuna göre fiyat düzeltmesi uygulandı"
         )
     if target.body_condition:
         counts = body_condition_counts(target.body_condition)
@@ -290,19 +285,13 @@ def valuate_manual_comparables(
     if target.heavy_damage:
         explanation.append("Araçta ağır hasar kaydı olduğu beyan edildi")
     if target.tramer_record:
-        if target.tramer_amount is None:
+        if target.tramer_amount is not None:
             explanation.append(
-                "Tramer/hasar kaydı var; tutar bilinmediği için sınırlı belirsizlik düzeltmesi uygulandı"
+                f"Tramer kaydı ({target.tramer_amount:,} TL) fiyat değerlendirmesine yansıtıldı"
             )
-        elif tramer_adjustment_pct < 0:
+        else:
             explanation.append(
-                f"{target.tramer_amount:,} TL Tramer tutarı emsal değerinin yaklaşık "
-                f"%{tramer_amount_ratio_pct:.1f}'i; çakışan kaporta etkileri düşüldükten sonra "
-                f"ek %{abs(tramer_adjustment_pct):.1f} düzeltme uygulandı"
-            )
-        elif target.heavy_damage:
-            explanation.append(
-                "Tramer tutarı ikinci kez ayrıca düşülmedi; ağır hasar etkisinin içinde değerlendirildi"
+                "Tramer kaydı fiyat değerlendirmesine yansıtıldı"
             )
     if rejected_indexes:
         explanation.append(
@@ -318,7 +307,7 @@ def valuate_manual_comparables(
         difference_pct = abs(deviation_pct)
         risk_flags.extend(
             [
-                f"İlan fiyatı hasara göre ayarlanmış adil değerin %{difference_pct:.1f} altında; bu fark normal pazarlık sınırını aşıyor.",
+                "İlan fiyatı adil değerin belirgin şekilde altında; bu fark normal pazarlık sınırını aşıyor.",
                 "İlan açıklamasında ağır hasar, çekme/hurda kaydı, değişen parçalar ve fiyatın kapora/peşinat olup olmadığını ayrıntılı kontrol edin.",
                 "Satıcı kimliği, ruhsat sahibi ve EİDS ilan yetkisini doğrulamadan işlem yapmayın.",
                 "Aracı görmeden veya bağımsız ekspertiz yaptırmadan kapora ya da doğrudan IBAN ödemesi yapmayın.",

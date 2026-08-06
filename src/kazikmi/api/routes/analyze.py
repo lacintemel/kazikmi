@@ -257,7 +257,7 @@ def _build_manual_response(
                 damage_level=display_comparable.damage_level,
                 recommendation_score=score,
                 score_breakdown=breakdown,
-                why=f"Emsal medyanının %{abs(median_delta):.1f} {direction}",
+                why=f"Emsal medyanına göre {direction}",
             )
         )
     alternatives.sort(key=lambda item: item.recommendation_score, reverse=True)
@@ -435,7 +435,7 @@ async def analyze_offline_reference(
     )
     confidence_cap = min(0.82, 0.55 + 0.30 * match.source_reliability)
     km_explanation = (
-        f"Kilometre etkisi yerel veriden her 10.000 km için %{abs(match.km_adjustment_pct_per_10k):.2f} düşüş olarak hesaplandı; emsaller hedef kilometreye uyarlandı"
+        "Emsal kilometreleri hedef araca göre normalize edildi"
         if match.km_adjustment_pct_per_10k < 0
         else "Bu araç grubunda güvenilir kilometre eğrisi oluşmadı; yalnızca en yakın kilometreli emsaller kullanıldı"
     )

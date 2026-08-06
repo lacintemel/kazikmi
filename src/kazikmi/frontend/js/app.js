@@ -226,7 +226,7 @@ function updateConditionSummary() {
         conditionPenalty(conditions, heavyDamage) + tramerPenalty,
     ) * 100;
     document.getElementById('conditionImpactPreview').textContent =
-        penalty > 0 ? `-%${penalty.toLocaleString('tr-TR', { maximumFractionDigits: 1 })}` : '%0,0';
+        penalty > 0 ? 'Kondisyon etkisi var' : 'Yok';
     const tramerSummary = document.getElementById('tramerSummary');
     tramerSummary.classList.toggle('has-record', tramerRecord);
     document.getElementById('tramerSummaryValue').textContent = tramerRecord
@@ -236,9 +236,7 @@ function updateConditionSummary() {
         ? 'Fiyat etkisi uygulanmaz.'
         : heavyDamage
             ? 'Ayrıca düşülmez; ağır hasar etkisine dahil edilir.'
-            : tramerAmount
-                ? `Ön izleme: yaklaşık -%${(tramerPenalty * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} ek etki.`
-                : 'Tutar bilinmediği için sınırlı belirsizlik etkisi uygulanır.';
+            : 'Tramer etkisi uygulanır.';
 }
 
 function normalizeCatalogValue(value) {
@@ -956,9 +954,11 @@ function renderMarketSummary(context, valuation) {
         : '—';
     const kmAdjustment = Number(valuation.km_adjustment_pct_per_10k || 0);
     document.getElementById('kmAdjustment').textContent = kmAdjustment < 0
-        ? `Her 10.000 km için %${Math.abs(kmAdjustment).toLocaleString('tr-TR')} düşüş`
+        ? 'Kilometre düzeltmesi uygulandı'
         : 'Güvenilir eğri oluşmadı';
-    document.getElementById('trustScore').textContent = `${Math.round((valuation.confidence || 0) * 100)}%`;
+    const conf = valuation.confidence || 0;
+    const trustLabel = conf > 0.75 ? 'Yüksek' : conf > 0.4 ? 'Orta' : 'Düşük';
+    document.getElementById('trustScore').textContent = trustLabel;
 }
 
 function renderDamage(listing, valuation = {}) {
@@ -982,11 +982,11 @@ function renderDamage(listing, valuation = {}) {
     if (adjustment < 0 && valuation.undamaged_predicted_price) {
         const tramerAdjustment = Number(valuation.tramer_adjustment_pct || 0);
         const tramerDetail = tramerAdjustment < 0
-            ? ` Bunun yaklaşık %${Math.abs(tramerAdjustment).toFixed(1)} bölümü çakışmalar düşüldükten sonraki Tramer etkisidir.`
+            ? ' Ek Tramer düzeltmesi uygulanmıştır.'
             : listing.tramer_record && listing.heavy_damage
                 ? ' Tramer tutarı ağır hasar etkisiyle ikinci kez düşülmedi.'
                 : '';
-        impact.textContent = `Orijinal kaportalı, ağır hasar ve Tramer kayıtsız eşdeğer ${formatPrice(valuation.undamaged_predicted_price)}; seçilen toplam kondisyon adil değeri yaklaşık %${Math.abs(adjustment).toFixed(1)} düşürdü.${tramerDetail}`;
+        impact.textContent = `Orijinal kaportalı, ağır hasar ve Tramer kayıtsız eşdeğer ${formatPrice(valuation.undamaged_predicted_price)}. Kondisyon durumu fiyatı etkilemiştir.${tramerDetail}`;
     } else {
         impact.textContent = 'Kaporta, ağır hasar veya Tramer kaynaklı fiyat indirimi uygulanmadı.';
     }

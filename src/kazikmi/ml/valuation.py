@@ -134,7 +134,7 @@ class ValuationService:
                 "The confidence interval uses the middle 50% of comparable prices",
             ],
             explanation_tr=[
-                f"{market.peer_count} aktif {scope_tr} ilanın medyanı kullanıldı",
+                f"Aktif {scope_tr} ilanların medyanı kullanıldı",
                 "Güven aralığı emsal fiyatların orta %50'sini gösterir",
             ],
             method="market_median",
