@@ -99,6 +99,8 @@ class ReferenceDataSettings(BaseSettings):
 
     enabled: bool = True
     path: Path = Path("./data/reference_market.csv.gz")
+    pipeline_sync_enabled: bool = True
+    pipeline_min_quality: float = Field(default=0.65, ge=0.0, le=1.0)
     market_history_path: Path = Path("./data/market_history.csv.gz")
     market_activity_path: Path = Path("./data/market_activity.sqlite3")
     min_peers: int = Field(default=3, ge=3, le=20)

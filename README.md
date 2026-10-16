@@ -28,8 +28,9 @@ Hasar düzeltmesi ve şüpheli fiyat eşiğinin kaynakları ile sınırları
 [değerleme güvenliği notunda](docs/valuation_safety.md) açıklanır.
 
 Sonuç bir ekspertiz veya kesin satış değeri değildir. Hazır veri yolu 2026-06
-referans dönemine endekslenmiş tahminleri, manuel yol ise kullanıcının seçtiği
-emsalleri şeffaf biçimde özetler.
+referans dönemine endekslenmiş tahminlerle pipeline'da gözlenmiş güncel ilan
+fiyatlarını, manuel yol ise kullanıcının seçtiği emsalleri şeffaf biçimde
+özetler. İlan fiyatları gerçekleşmiş satış fiyatı değildir.
 
 Fiyat analizi kaporta parçaları ve ağır hasarın yanında isteğe bağlı Tramer
 kaydı/tutarını da değerlendirir. Tramer tutarı ilan fiyatına değil, emsal
@@ -90,6 +91,46 @@ Bu işlem `data/reference_market.csv.gz`, dönemleri koruyan
 `data/market_history.csv.gz` ve ayrıntılı denetim raporu olan
 `data/reference_market_audit.json` dosyalarını üretir. Üçü de kaynak veriden
 yeniden oluşturulabildiği için Git'e eklenmez.
+
+## Pipeline verisini sisteme bağlama
+
+Pipeline'ın temizleyip PostgreSQL `listings` tablosuna yükselttiği kayıtları
+aktif analiz ve öneri kataloğuna eklemek için:
+
+```bash
+.venv/bin/python scripts/sync_pipeline_reference.py
+```
+
+Ayrı `kazikmi-data-pipeline` veritabanındaki `listings` ve
+`price_snapshots` tablolarını almak için bağlantı bilgilerini ortam değişkeni
+olarak verin (parolayı komut satırına yazmayın):
+
+```bash
+PIPELINE_DB_HOST=localhost \
+PIPELINE_DB_PORT=5433 \
+PIPELINE_DB_NAME=... \
+PIPELINE_DB_USER=... \
+PIPELINE_DB_PASSWORD=... \
+.venv/bin/python scripts/import_pipeline_database.py
+```
+
+Bu içe aktarıcı salt-okunur transaction kullanır. Aynı ilan için birden fazla
+`price_snapshots` kaydı varsa önceki gerçek gözlemi de taşır; tek gözlemi olan
+ilanlar için geçmiş fiyat üretmez. Yalnızca aktif, marka/model/kilometre ve
+geçerli güncel fiyat alanları bulunan onaylanmış ilanlar alınır; `UNKNOWN`
+markalar dışarıda bırakılır.
+
+Repo içindeki pipeline için senkron komutu ayrıca kalite skoru en az `0.65`
+olan kayıtları seçer. Her iki yol da `data/pipeline_reference.csv.gz` yan
+artefaktını kaynak bazında günceller. Referans okuyucu bu dosyayı ana veriyle
+otomatik birleştirir ve dosya yenilendiğinde çalışan API önbelleğini kendisi
+tazeler. Temizleme görevi de başarılı veritabanı commit'inden sonra iç pipeline
+eşitlemesini otomatik çalıştırır. Ham ve reddedilmiş satırlar, ilan URL'si ve
+açıklama bu artefakta aktarılmaz.
+
+Tek fiyat gözlemi bulunan pipeline satırları değerleme ve araç önerilerinde
+kullanılır, fakat dönemsel fiyat değişimi grafiğine uydurma bir başlangıç
+fiyatıyla eklenmez.
 
 Sızıntısız model karşılaştırmasını yeniden çalıştırmak için:
 

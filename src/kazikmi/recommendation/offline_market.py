@@ -10,7 +10,11 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
-from kazikmi.ml.reference_market import load_reference_market, normalize_name
+from kazikmi.ml.reference_market import (
+    load_reference_market,
+    normalize_name,
+    reference_market_version,
+)
 from kazikmi.recommendation.segment_map import (
     get_segment,
     get_segment_label,
@@ -63,8 +67,11 @@ class OfflineMarketRecommendations:
     alternatives: tuple[OfflineMarketAlternative, ...]
 
 
-@lru_cache(maxsize=4)
-def load_segmented_reference_market(path_text: str) -> pd.DataFrame:
+@lru_cache(maxsize=8)
+def _load_segmented_reference_market_cached(
+    path_text: str,
+    _version: tuple[tuple[int, int], tuple[int, int] | None],
+) -> pd.DataFrame:
     """Attach the maintained market segment to every recognized catalog row."""
     frame = load_reference_market(path_text).copy()
     unique_pairs = frame[["brand", "series"]].drop_duplicates()
@@ -77,6 +84,19 @@ def load_segmented_reference_market(path_text: str) -> pd.DataFrame:
         for brand, series in zip(frame["brand"], frame["series"], strict=True)
     ]
     return frame
+
+
+def load_segmented_reference_market(path_text: str) -> pd.DataFrame:
+    """Load segmented rows and refresh them when either artifact changes."""
+    return _load_segmented_reference_market_cached(
+        path_text,
+        reference_market_version(path_text),
+    )
+
+
+load_segmented_reference_market.cache_clear = (  # type: ignore[attr-defined]
+    _load_segmented_reference_market_cached.cache_clear
+)
 
 
 def _confidence_score(value: object) -> float:

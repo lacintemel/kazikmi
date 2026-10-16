@@ -221,7 +221,6 @@ def clean_staged_listings(self, batch_size: int = 2000):
             try:
                 result = await clean_staged_batch(session, batch_size=batch_size)
                 await session.commit()
-                return result
             except Exception as exc:
                 await session.rollback()
                 session.add(
@@ -235,6 +234,20 @@ def clean_staged_listings(self, batch_size: int = 2000):
                 )
                 await session.commit()
                 raise
+
+        from kazikmi.config import get_settings
+        from kazikmi.ml.reference_market import pipeline_reference_path
+        from kazikmi.processing.reference_sync import sync_pipeline_reference
+
+        reference_settings = get_settings().reference_data
+        if reference_settings.pipeline_sync_enabled:
+            async with factory() as session:
+                result["reference_sync"] = await sync_pipeline_reference(
+                    session,
+                    pipeline_reference_path(reference_settings.path),
+                    minimum_quality=reference_settings.pipeline_min_quality,
+                )
+        return result
 
     try:
         return _run_async(_clean())

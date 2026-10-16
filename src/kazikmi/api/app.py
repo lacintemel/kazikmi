@@ -100,7 +100,7 @@ app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
 # ── Coming-soon mode ─────────────────────────────────────────────
 # Set to True to show the "coming soon" page on every frontend route
 # and block public API access.  Flip to False when ready to launch.
-COMING_SOON = True
+COMING_SOON = False
 # ─────────────────────────────────────────────────────────────────
 
 # Frontend: Serve static files and SPA

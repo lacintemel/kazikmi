@@ -19,6 +19,7 @@ from kazikmi.ml.reference_market import (
     ReferenceMarketUnavailableError,
     load_reference_market,
     normalize_name,
+    reference_market_version,
 )
 
 POPULAR_BRANDS_2025 = (
@@ -224,8 +225,12 @@ def _prepared_market_frame(path_text: str) -> pd.DataFrame:
     )
 
 
-@lru_cache(maxsize=4)
-def build_market_snapshot(path_text: str, minimum_group_size: int = 3) -> MarketSnapshot:
+@lru_cache(maxsize=8)
+def _build_market_snapshot_cached(
+    path_text: str,
+    minimum_group_size: int,
+    _version: tuple[tuple[int, int], tuple[int, int] | None],
+) -> MarketSnapshot:
     """Aggregate the local paired-price artifact into board and search records."""
     frame = _prepared_market_frame(path_text)
     if len(frame) < minimum_group_size:
@@ -305,6 +310,20 @@ def build_market_snapshot(path_text: str, minimum_group_size: int = 3) -> Market
         total_brands=int(frame["brand"].nunique()),
         total_models=len(model_instruments),
     )
+
+
+def build_market_snapshot(
+    path_text: str, minimum_group_size: int = 3
+) -> MarketSnapshot:
+    """Build a snapshot and invalidate it when either local artifact changes."""
+    return _build_market_snapshot_cached(
+        path_text,
+        minimum_group_size,
+        reference_market_version(path_text),
+    )
+
+
+build_market_snapshot.cache_clear = _build_market_snapshot_cached.cache_clear  # type: ignore[attr-defined]
 
 
 def search_market_snapshot(

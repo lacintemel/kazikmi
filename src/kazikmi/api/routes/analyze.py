@@ -439,6 +439,21 @@ async def analyze_offline_reference(
         if match.km_adjustment_pct_per_10k < 0
         else "Bu araç grubunda güvenilir kilometre eğrisi oluşmadı; yalnızca en yakın kilometreli emsaller kullanıldı"
     )
+    if match.data_origins == ("data_pipeline",):
+        source_explanation = (
+            f"Referans dönemi {match.reference_period}; fiyatlar pipeline'da gözlenmiş "
+            "ilan fiyatlarıdır, gerçekleşmiş satış fiyatı değildir"
+        )
+    elif "data_pipeline" in match.data_origins:
+        source_explanation = (
+            f"Referans dönemi {match.reference_period}; emsaller gözlenmiş pipeline "
+            "ilanları ile içe aktarılmış referans verisini birlikte içerir"
+        )
+    else:
+        source_explanation = (
+            f"Referans dönemi {match.reference_period}; fiyatlar canlı ilan değil, "
+            "içe aktarılmış tahmin verisidir"
+        )
     response = _build_manual_response(
         manual_request,
         analysis_key=analysis_key,
@@ -451,7 +466,7 @@ async def analyze_offline_reference(
         km_adjustment_pct_per_10k=match.km_adjustment_pct_per_10k,
         extra_explanations=[
             f"{matched_name} için en yakın emsaller seçildi",
-            f"Referans dönemi {match.reference_period}; fiyatlar canlı ilan değil, 2026 tahmin verisidir",
+            source_explanation,
             km_explanation,
             f"Kullanılan filtreler: {', '.join(match.filters_used)}",
         ],

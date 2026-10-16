@@ -7,8 +7,6 @@ and derived feature storage for ML inference.
 """
 
 from datetime import date, datetime
-from typing import TYPE_CHECKING
-
 from sqlalchemy import (
     BigInteger,
     Date,
@@ -23,10 +21,8 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from kazikmi.models import Base, TimestampMixin
-
-if TYPE_CHECKING:
-    from kazikmi.models.price_history import PriceHistory
-    from kazikmi.models.vehicle import Brand, Model, Package
+from kazikmi.models.price_history import PriceHistory
+from kazikmi.models.vehicle import Brand, Model, Package
 
 
 class Listing(Base, TimestampMixin):

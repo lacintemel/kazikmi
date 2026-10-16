@@ -87,6 +87,7 @@ class ReferenceMatch:
     source_reliability: float
     km_adjustment_pct_per_10k: float
     filters_used: tuple[str, ...]
+    data_origins: tuple[str, ...]
 
 
 def normalize_name(value: object) -> str:
@@ -102,15 +103,48 @@ def normalize_name(value: object) -> str:
     return " ".join(ascii_like.casefold().split())
 
 
-@lru_cache(maxsize=4)
-def load_reference_market(path_text: str) -> pd.DataFrame:
-    """Load and normalize one immutable local artifact per process."""
-    path = Path(path_text)
+def _file_signature(path: Path) -> tuple[int, int] | None:
     if not path.is_file():
+        return None
+    stat = path.stat()
+    return stat.st_mtime_ns, stat.st_size
+
+
+def pipeline_reference_path(path: Path) -> Path:
+    """Return the pipeline artifact colocated with the imported reference file."""
+    return path.with_name("pipeline_reference.csv.gz")
+
+
+def reference_market_version(
+    path_text: str,
+) -> tuple[tuple[int, int], tuple[int, int] | None]:
+    """Return a cache key that changes when either reference artifact changes."""
+    path = Path(path_text)
+    primary_signature = _file_signature(path)
+    if primary_signature is None:
         raise ReferenceMarketUnavailableError(
             "Çevrimdışı referans veri hazır değil. Önce içe aktarma komutunu çalıştırın."
         )
+    return primary_signature, _file_signature(pipeline_reference_path(path))
+
+
+@lru_cache(maxsize=8)
+def _load_reference_market_cached(
+    path_text: str,
+    primary_signature: tuple[int, int],
+    sidecar_signature: tuple[int, int] | None,
+) -> pd.DataFrame:
+    path = Path(path_text)
     frame = pd.read_csv(path, compression="infer", low_memory=False)
+    if "data_origin" not in frame.columns:
+        frame["data_origin"] = "imported_reference"
+    else:
+        frame["data_origin"] = frame["data_origin"].fillna("imported_reference")
+    sidecar = pipeline_reference_path(path)
+    if sidecar_signature is not None:
+        pipeline_frame = pd.read_csv(sidecar, compression="infer", low_memory=False)
+        frame = pd.concat([frame, pipeline_frame], ignore_index=True, sort=False)
+        frame = frame.drop_duplicates(subset=["reference_id"], keep="last")
     missing = sorted(REQUIRED_COLUMNS - set(frame.columns))
     if missing:
         raise ReferenceMarketUnavailableError(
@@ -125,6 +159,18 @@ def load_reference_market(path_text: str) -> pd.DataFrame:
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
     frame = frame.dropna(subset=["reference_id", "brand", "series", "year", "km", "price"])
     return frame
+
+
+def load_reference_market(path_text: str) -> pd.DataFrame:
+    """Load imported data plus a freshness-aware trusted-pipeline sidecar."""
+    path = Path(path_text)
+    primary_signature, sidecar_signature = reference_market_version(path_text)
+    return _load_reference_market_cached(
+        str(path), primary_signature, sidecar_signature
+    )
+
+
+load_reference_market.cache_clear = _load_reference_market_cached.cache_clear  # type: ignore[attr-defined]
 
 
 def _exact_label(query: str, labels: list[str]) -> str | None:
@@ -145,8 +191,19 @@ def _closest_labels(query: str, labels: list[str], *, limit: int = 5) -> list[st
 
 
 def _eligible_labels(series: pd.Series, *, minimum: int) -> tuple[str, ...]:
-    counts = series.dropna().astype(str).value_counts()
-    return tuple(sorted(counts[counts >= minimum].index.tolist(), key=normalize_name))
+    labels = series.dropna().astype(str)
+    if labels.empty:
+        return ()
+    normalized = labels.map(normalize_name)
+    counts = normalized.value_counts()
+    eligible = set(counts[counts >= minimum].index.tolist())
+    # Imported and observed sources can spell the same label with different
+    # casing. Keep the first catalog spelling while counting them together.
+    canonical: dict[str, str] = {}
+    for label, normalized_label in zip(labels, normalized, strict=True):
+        if normalized_label in eligible:
+            canonical.setdefault(normalized_label, label)
+    return tuple(sorted(canonical.values(), key=normalize_name))
 
 
 def get_reference_options(
@@ -530,6 +587,7 @@ def find_reference_peers(
         )
 
     periods = selected["reference_period"].dropna().astype(str).unique().tolist()
+    origins = sorted(selected["data_origin"].dropna().astype(str).unique().tolist())
     reliability = selected["source_confidence"].map(CONFIDENCE_WEIGHT).fillna(0.45).mean()
     return ReferenceMatch(
         peers=tuple(peers),
@@ -541,4 +599,5 @@ def find_reference_peers(
         source_reliability=round(float(reliability), 3),
         km_adjustment_pct_per_10k=round((exp(km_slope) - 1) * 100, 2),
         filters_used=tuple(filters_used),
+        data_origins=tuple(origins),
     )

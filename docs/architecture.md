@@ -10,6 +10,10 @@ erişmez.
 Kaynak 50K CSV ─> güvenli importer ─> reference_market.csv.gz
                        │              └> market_history.csv.gz (dönem ekler)
                        │
+Pipeline listings ─> kalite filtresi ─> pipeline_reference.csv.gz ─┐
+                                                                 ├─> ortak yerel katalog
+reference_market.csv.gz ─────────────────────────────────────────┘
+
 Hedef araç formu ─> POST /reference-analysis ─> en yakın yerel emsaller
 Emsal satırları ──> POST /manual-analysis ─────> medyan + Q1/Q3 + güven
 Piyasa ekranı ────> GET /market/discover ──────> bütçe alternatifleri
