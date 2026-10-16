@@ -35,6 +35,9 @@ app.conf.update(
         "kazikmi.queue.tasks.process_listing": {"queue": "processing"},
         "kazikmi.queue.tasks.stage_listing": {"queue": "processing"},
         "kazikmi.queue.tasks.clean_staged_listings": {"queue": "processing"},
+        "kazikmi.queue.tasks.sync_external_pipeline_reference": {
+            "queue": "processing"
+        },
         "kazikmi.queue.tasks.compute_features": {"queue": "ml"},
         "kazikmi.queue.tasks.run_predictions": {"queue": "ml"},
         "kazikmi.queue.tasks.train_valuation_model": {"queue": "ml"},

@@ -5,11 +5,13 @@ from __future__ import annotations
 import os
 import tempfile
 from collections.abc import Iterable, Mapping
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import fcntl
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -121,6 +123,19 @@ def _write_atomic(frame: pd.DataFrame, output: Path) -> None:
             os.unlink(temporary_name)
 
 
+@contextmanager
+def _artifact_lock(output: Path):
+    """Serialize internal and external partition updates across processes."""
+    lock_path = output.resolve().with_name(f".{output.name}.lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
 def publish_reference_origin(
     frame: pd.DataFrame,
     output: Path,
@@ -128,13 +143,14 @@ def publish_reference_origin(
     origin: str,
 ) -> None:
     """Replace one source partition while preserving other pipeline sources."""
-    if output.is_file():
-        existing = pd.read_csv(output, compression="infer", low_memory=False)
-        if "data_origin" in existing.columns:
-            existing = existing.loc[~existing["data_origin"].eq(origin)]
-            frame = pd.concat([existing, frame], ignore_index=True, sort=False)
-    frame = frame.drop_duplicates(subset=["reference_id"], keep="last")
-    _write_atomic(frame.reindex(columns=PIPELINE_REFERENCE_COLUMNS), output)
+    with _artifact_lock(output):
+        if output.is_file():
+            existing = pd.read_csv(output, compression="infer", low_memory=False)
+            if "data_origin" in existing.columns:
+                existing = existing.loc[~existing["data_origin"].eq(origin)]
+                frame = pd.concat([existing, frame], ignore_index=True, sort=False)
+        frame = frame.drop_duplicates(subset=["reference_id"], keep="last")
+        _write_atomic(frame.reindex(columns=PIPELINE_REFERENCE_COLUMNS), output)
 
 
 def _external_damage_level(row: Mapping[str, Any]) -> int:
