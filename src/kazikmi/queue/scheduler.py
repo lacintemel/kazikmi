@@ -10,6 +10,9 @@ from datetime import timedelta
 from celery.schedules import crontab
 
 from kazikmi.queue.broker import app
+from kazikmi.config import get_settings
+
+settings = get_settings()
 
 # Periodic task schedule
 app.conf.beat_schedule = {
@@ -33,6 +36,11 @@ app.conf.beat_schedule = {
         "task": "kazikmi.queue.tasks.clean_staged_listings",
         "schedule": crontab(minute=15),
         "kwargs": {"batch_size": 2000},
+        "options": {"queue": "processing"},
+    },
+    "sync-external-pipeline-reference": {
+        "task": "kazikmi.queue.tasks.sync_external_pipeline_reference",
+        "schedule": timedelta(minutes=settings.pipeline.sync_interval_minutes),
         "options": {"queue": "processing"},
     },
 

@@ -8,7 +8,7 @@ Pydantic Settings provides validation and type coercion.
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -115,6 +115,46 @@ class ReferenceDataSettings(BaseSettings):
         return value
 
 
+class PipelineSourceSettings(BaseSettings):
+    """Read-only connection to the standalone data-pipeline database."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="PIPELINE_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    sync_enabled: bool = True
+    sync_interval_minutes: int = Field(default=5, ge=1, le=1440)
+    database_url: SecretStr | None = None
+    db_host: str | None = None
+    db_port: int = Field(default=5433, ge=1, le=65535)
+    db_name: str | None = None
+    db_user: str | None = None
+    db_password: SecretStr | None = None
+
+    @property
+    def configured(self) -> bool:
+        return bool(
+            self.database_url
+            or (self.db_host and self.db_name and self.db_user and self.db_password)
+        )
+
+    def connection_kwargs(self) -> dict[str, object]:
+        if self.database_url:
+            return {"conninfo": self.database_url.get_secret_value()}
+        if not self.configured:
+            raise ValueError("Pipeline PostgreSQL bağlantısı yapılandırılmamış")
+        return {
+            "host": self.db_host,
+            "port": self.db_port,
+            "dbname": self.db_name,
+            "user": self.db_user,
+            "password": self.db_password.get_secret_value() if self.db_password else None,
+        }
+
+
 class APISettings(BaseSettings):
     """FastAPI server configuration."""
 
@@ -170,6 +210,7 @@ class Settings(BaseSettings):
     scrape: ScrapeSettings = ScrapeSettings()
     ml: MLSettings = MLSettings()
     reference_data: ReferenceDataSettings = ReferenceDataSettings()
+    pipeline: PipelineSourceSettings = PipelineSourceSettings()
     api: APISettings = APISettings()
     log: LogSettings = LogSettings()
     notifications: NotificationSettings = NotificationSettings()

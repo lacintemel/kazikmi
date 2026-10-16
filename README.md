@@ -120,6 +120,13 @@ ilanlar için geçmiş fiyat üretmez. Yalnızca aktif, marka/model/kilometre ve
 geçerli güncel fiyat alanları bulunan onaylanmış ilanlar alınır; `UNKNOWN`
 markalar dışarıda bırakılır.
 
+Celery worker ve Beat çalışıyorsa aynı aktarım varsayılan olarak her 5 dakikada
+bir otomatik tekrarlanır. `PIPELINE_DB_*` bağlantı değişkenleri `.env` içinde
+tanımlanmalıdır; Docker içindeki worker için veritabanı host'u genellikle
+`host.docker.internal`, host üzerinde çalışan worker için `localhost` olur.
+Aralık `PIPELINE_SYNC_INTERVAL_MINUTES` ile değiştirilebilir. Senkron salt-okunur
+çalışır ve yerel `reference_market.csv.gz` dosyasına yazmaz.
+
 Repo içindeki pipeline için senkron komutu ayrıca kalite skoru en az `0.65`
 olan kayıtları seçer. Her iki yol da `data/pipeline_reference.csv.gz` yan
 artefaktını kaynak bazında günceller. Referans okuyucu bu dosyayı ana veriyle
