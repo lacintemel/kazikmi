@@ -44,6 +44,10 @@ from kazikmi.ml.reference_market import (
     ReferenceMarketUnavailableError,
     normalize_name,
 )
+from kazikmi.ml.vehicle_catalog import (
+    normalize_vehicle_brand,
+    normalize_vehicle_series_query,
+)
 from kazikmi.models.operations import MarketInteraction
 
 router = APIRouter()
@@ -217,8 +221,12 @@ async def market_history(
 
 def _canonical_event_vehicle(payload: MarketEventRequest):
     snapshot = _market_snapshot()
-    brand = normalize_name(payload.brand)
-    model = normalize_name(payload.model or "")
+    canonical_brand = normalize_vehicle_brand(payload.brand) or payload.brand
+    canonical_model = normalize_vehicle_series_query(
+        canonical_brand, payload.model
+    ) or (payload.model or "")
+    brand = normalize_name(canonical_brand)
+    model = normalize_name(canonical_model)
     return next(
         (
             item

@@ -5,7 +5,7 @@ const SAVED_KEY = 'kazikmi.savedAnalyses.v1';
 const VISITOR_KEY = 'kazikmi.visitorId';
 let currentAnalysis = null;
 let catalogOptions = {
-    brands: [], series: [], packages: [], years: [], fuel_types: [], transmissions: [],
+    brands: [], series: [], variants: [], packages: [], years: [], fuel_types: [], transmissions: [],
 };
 let catalogRefreshId = 0;
 const comboValues = new Map();
@@ -15,6 +15,7 @@ let activeComboIndex = -1;
 const comboInputIds = {
     brandOptions: 'targetBrand',
     seriesOptions: 'targetModel',
+    variantOptions: 'targetVariant',
     packageOptions: 'targetPackage',
     yearOptions: 'targetYear',
     fuelOptions: 'targetFuel',
@@ -24,7 +25,8 @@ const comboInputIds = {
 const comboEmptyMessages = {
     brandOptions: 'Aramanızla eşleşen marka bulunamadı.',
     seriesOptions: 'Serileri görmek için önce bir marka seçin.',
-    packageOptions: 'Paketleri görmek için önce bir seri seçin.',
+    variantOptions: 'Motor/model seçeneklerini görmek için önce bir seri seçin.',
+    packageOptions: 'Paketleri görmek için önce motor/model seçin.',
     yearOptions: 'Yılları görmek için araç seçimini tamamlayın.',
     fuelOptions: 'Yakıt seçenekleri araç seçiminize göre gösterilir.',
     transmissionOptions: 'Vites seçenekleri araç seçiminize göre gösterilir.',
@@ -316,6 +318,7 @@ function renderCatalogOptions(options) {
     catalogOptions = options;
     renderComboOptions('brandOptions', options.brands || []);
     renderComboOptions('seriesOptions', options.series || []);
+    renderComboOptions('variantOptions', options.variants || []);
     renderComboOptions('packageOptions', options.packages || []);
     renderComboOptions('yearOptions', options.years || []);
     renderComboOptions('fuelOptions', options.fuel_types || []);
@@ -434,6 +437,7 @@ async function refreshCatalogScope() {
     const refreshId = ++catalogRefreshId;
     const brandInput = document.getElementById('targetBrand');
     const modelInput = document.getElementById('targetModel');
+    const variantInput = document.getElementById('targetVariant');
     const packageInput = document.getElementById('targetPackage');
     const rootOptions = catalogOptions.brands.length
         ? catalogOptions
@@ -441,7 +445,7 @@ async function refreshCatalogScope() {
     const brand = exactCatalogValue(brandInput.value, rootOptions.brands || []);
     if (!brand) {
         if (refreshId === catalogRefreshId) {
-            renderCatalogOptions({ ...rootOptions, series: [], packages: [], years: [], fuel_types: [], transmissions: [] });
+            renderCatalogOptions({ ...rootOptions, series: [], variants: [], packages: [], years: [], fuel_types: [], transmissions: [] });
         }
         return;
     }
@@ -459,18 +463,28 @@ async function refreshCatalogScope() {
     const seriesOptions = await requestReferenceOptions(baseParams);
     if (refreshId !== catalogRefreshId) return;
     modelInput.value = seriesOptions.selected_series;
-    const packageValue = packageInput.value.trim();
-    if (!packageValue) {
+    const variant = exactCatalogValue(variantInput.value, seriesOptions.variants || []);
+    if (!variant) {
         renderCatalogOptions(seriesOptions);
         return;
     }
-    const selectedPackage = exactCatalogValue(packageValue, seriesOptions.packages || []);
+
+    const variantParams = { ...baseParams, variant };
+    const variantOptions = await requestReferenceOptions(variantParams);
+    if (refreshId !== catalogRefreshId) return;
+    variantInput.value = variantOptions.selected_variant;
+    const packageValue = packageInput.value.trim();
+    if (!packageValue) {
+        renderCatalogOptions(variantOptions);
+        return;
+    }
+    const selectedPackage = exactCatalogValue(packageValue, variantOptions.packages || []);
     if (!selectedPackage) {
-        renderCatalogOptions(seriesOptions);
+        renderCatalogOptions(variantOptions);
         return;
     }
     const packageOptions = await requestReferenceOptions({
-        ...baseParams,
+        ...variantParams,
         package: selectedPackage,
     });
     if (refreshId !== catalogRefreshId) return;
@@ -482,10 +496,14 @@ async function initializeReferenceSelectors() {
     try {
         renderCatalogOptions(await requestReferenceOptions());
         document.getElementById('targetBrand').addEventListener('change', () => {
-            clearTargetFields(['targetModel', 'targetPackage', 'targetYear', 'targetFuel', 'targetTransmission']);
+            clearTargetFields(['targetModel', 'targetVariant', 'targetPackage', 'targetYear', 'targetFuel', 'targetTransmission']);
             refreshCatalogScope().catch(error => showError(error.message));
         });
         document.getElementById('targetModel').addEventListener('change', () => {
+            clearTargetFields(['targetVariant', 'targetPackage', 'targetYear', 'targetFuel', 'targetTransmission']);
+            refreshCatalogScope().catch(error => showError(error.message));
+        });
+        document.getElementById('targetVariant').addEventListener('change', () => {
             clearTargetFields(['targetPackage', 'targetYear', 'targetFuel', 'targetTransmission']);
             refreshCatalogScope().catch(error => showError(error.message));
         });
@@ -587,6 +605,7 @@ function readTargetVehicle() {
     return {
         brand: document.getElementById('targetBrand').value.trim(),
         model: document.getElementById('targetModel').value.trim(),
+        variant: optionalValue('targetVariant'),
         package: optionalValue('targetPackage'),
         year: Number(document.getElementById('targetYear').value),
         km: Number(document.getElementById('targetKm').value),
@@ -608,8 +627,8 @@ function validateTarget(target) {
     if (!form.reportValidity()) {
         throw new Error('Kırmızıyla işaretlenen zorunlu veya geçersiz alanları düzeltin.');
     }
-    if (!target.brand || !target.model) {
-        throw new Error('Hedef aracın marka, model, yıl, kilometre ve fiyat alanlarını doldurun.');
+    if (!target.brand || !target.model || !target.variant) {
+        throw new Error('Hedef aracın marka, seri, motor/model, yıl, kilometre ve fiyat alanlarını doldurun.');
     }
     if (!Number.isInteger(target.year) || target.year < 1950 || target.year > 2100) {
         throw new Error('Yıl 1950 ile 2100 arasında olmalıdır.');
@@ -626,6 +645,7 @@ async function validateCatalogTarget(target) {
     const options = await requestReferenceOptions({
         brand: target.brand,
         series: target.model,
+        variant: target.variant,
         package: target.package,
     });
     if (!options.years.includes(target.year)) {
@@ -648,12 +668,14 @@ async function validateCatalogTarget(target) {
         ...target,
         brand: options.selected_brand,
         model: options.selected_series,
+        variant: options.selected_variant,
         package: options.selected_package,
         fuel_type: fuel,
         transmission,
     };
     document.getElementById('targetBrand').value = canonicalTarget.brand;
     document.getElementById('targetModel').value = canonicalTarget.model;
+    document.getElementById('targetVariant').value = canonicalTarget.variant || '';
     document.getElementById('targetPackage').value = canonicalTarget.package || '';
     document.getElementById('targetFuel').value = canonicalTarget.fuel_type || '';
     document.getElementById('targetTransmission').value = canonicalTarget.transmission || '';
@@ -731,7 +753,7 @@ function apiErrorMessage(body, status) {
     if (typeof body.detail === 'string') return body.detail;
     if (Array.isArray(body.detail)) {
         const fieldLabels = {
-            brand: 'Marka', model: 'Model', package: 'Paket', year: 'Yıl', km: 'Kilometre',
+            brand: 'Marka', model: 'Seri', variant: 'Motor / model', package: 'Paket', year: 'Yıl', km: 'Kilometre',
             price: 'İstenen fiyat', city: 'Şehir', fuel_type: 'Yakıt', transmission: 'Vites',
             heavy_damage: 'Ağır hasar kaydı', tramer_record: 'Tramer kaydı',
             tramer_amount: 'Tramer tutarı', body_condition: 'Kaporta durumu',
@@ -759,7 +781,7 @@ function apiErrorMessage(body, status) {
 
 function fillDemoData() {
     const target = {
-        targetBrand: 'BMW', targetModel: '3 Serisi', targetPackage: '320i Sport Line',
+        targetBrand: 'BMW', targetModel: '3 Serisi', targetVariant: '320i', targetPackage: 'Sport Line',
         targetYear: 2021, targetKm: 45000, targetPrice: 3200000, targetCity: 'İstanbul',
     };
     Object.entries(target).forEach(([id, value]) => {

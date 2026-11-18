@@ -92,6 +92,7 @@ def _catalog_validated_target(target: ManualVehicleInput) -> ManualVehicleInput:
             ReferenceVehicle(
                 brand=target.brand,
                 series=target.model,
+                variant=target.variant,
                 package=target.package,
                 year=target.year,
                 km=target.km,
@@ -109,6 +110,7 @@ def _catalog_validated_target(target: ManualVehicleInput) -> ManualVehicleInput:
         update={
             "brand": validated.brand,
             "model": validated.series,
+            "variant": validated.variant,
             "package": validated.package,
             "fuel_type": validated.fuel_type,
             "transmission": validated.transmission,
@@ -200,7 +202,13 @@ def _build_manual_response(
         normalize_km=normalize_comparable_km,
     )
 
-    title_parts = [target.brand, target.model, target.package, str(target.year)]
+    title_parts = [
+        target.brand,
+        target.model,
+        target.variant,
+        target.package,
+        str(target.year),
+    ]
     title = " ".join(part for part in title_parts if part)
     listing = ListingDetail(
         id=0,
@@ -210,6 +218,7 @@ def _build_manual_response(
         raw_title=title,
         brand=target.brand,
         model=target.model,
+        variant=target.variant,
         package=target.package,
         year=target.year,
         km=target.km,
@@ -397,6 +406,7 @@ async def analyze_offline_reference(
             ReferenceVehicle(
                 brand=target.brand,
                 series=target.model,
+                variant=target.variant,
                 package=target.package,
                 year=target.year,
                 km=target.km,
@@ -430,7 +440,12 @@ async def analyze_offline_reference(
     analysis_key = f"reference-{uuid4().hex}"
     matched_name = " ".join(
         value
-        for value in [match.matched_brand, match.matched_series, match.matched_package]
+        for value in [
+            match.matched_brand,
+            match.matched_series,
+            match.matched_variant,
+            match.matched_package,
+        ]
         if value
     )
     confidence_cap = min(0.82, 0.55 + 0.30 * match.source_reliability)
@@ -478,6 +493,7 @@ async def analyze_offline_reference(
 async def reference_options(
     brand: str | None = Query(default=None, max_length=100),
     series: str | None = Query(default=None, max_length=100),
+    variant: str | None = Query(default=None, max_length=150),
     package: str | None = Query(default=None, max_length=200),
 ) -> ReferenceOptionsResponse:
     """Return catalog values for dependent writable selection controls."""
@@ -486,6 +502,8 @@ async def reference_options(
         raise HTTPException(status_code=503, detail="Çevrimdışı referans analizi kapalıdır")
     if series and not brand:
         raise HTTPException(status_code=422, detail="Seri seçimi için önce marka gereklidir")
+    if variant and not series:
+        raise HTTPException(status_code=422, detail="Motor/model seçimi için önce seri gereklidir")
     if package and not series:
         raise HTTPException(status_code=422, detail="Paket seçimi için önce seri gereklidir")
     try:
@@ -493,6 +511,7 @@ async def reference_options(
             settings.path,
             brand=brand,
             series=series,
+            variant=variant,
             package=package,
             minimum_group_size=settings.min_peers,
         )
@@ -503,12 +522,14 @@ async def reference_options(
     return ReferenceOptionsResponse(
         brands=list(options.brands),
         series=list(options.series),
+        variants=list(options.variants),
         packages=list(options.packages),
         years=list(options.years),
         fuel_types=list(options.fuel_types),
         transmissions=list(options.transmissions),
         selected_brand=options.selected_brand,
         selected_series=options.selected_series,
+        selected_variant=options.selected_variant,
         selected_package=options.selected_package,
     )
 

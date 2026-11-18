@@ -39,6 +39,7 @@ class ManualVehicleInput(BaseModel):
 
     brand: str = Field(min_length=1, max_length=100)
     model: str = Field(min_length=1, max_length=100)
+    variant: str | None = Field(default=None, max_length=150)
     package: str | None = Field(default=None, max_length=200)
     year: int = Field(ge=1950, le=2100)
     km: int = Field(ge=0, le=2_000_000)
@@ -64,7 +65,7 @@ class ManualVehicleInput(BaseModel):
             raise ValueError("Alan boş bırakılamaz")
         return value
 
-    @field_validator("package", "city", "fuel_type", "transmission")
+    @field_validator("variant", "package", "city", "fuel_type", "transmission")
     @classmethod
     def normalize_optional_text(cls, value: str | None) -> str | None:
         return value.strip() or None if value is not None else None
@@ -141,12 +142,14 @@ class ReferenceOptionsResponse(BaseModel):
 
     brands: list[str] = Field(default_factory=list)
     series: list[str] = Field(default_factory=list)
+    variants: list[str] = Field(default_factory=list)
     packages: list[str] = Field(default_factory=list)
     years: list[int] = Field(default_factory=list)
     fuel_types: list[str] = Field(default_factory=list)
     transmissions: list[str] = Field(default_factory=list)
     selected_brand: str | None = None
     selected_series: str | None = None
+    selected_variant: str | None = None
     selected_package: str | None = None
 
 
@@ -316,6 +319,7 @@ class ListingDetail(BaseModel):
     raw_title: str
     brand: str | None = None
     model: str | None = None
+    variant: str | None = None
     package: str | None = None
     year: int
     km: int | None = None

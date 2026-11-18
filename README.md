@@ -6,10 +6,10 @@ sitesine otomatik istek göndermez ve hesap bilgisi istemez.
 
 ## MVP nasıl çalışır?
 
-1. Marka, seri/model, paket, yıl, yakıt ve vites yerel katalogdan seçilir veya
+1. Marka, seri, motor/model, paket, yıl, yakıt ve vites yerel katalogdan seçilir veya
    yazılabilir seçim kutularında aranır; katalogda bulunmayan değerle analiz
    başlatılmaz. Kilometre, fiyat, şehir ve hasar bilgileri ayrıca girilir.
-2. “Hazır Veriden Analiz Et” yerel veri içinde benzer marka/seri/paket, yıl,
+2. “Hazır Veriden Analiz Et” yerel veri içinde benzer marka/seri/motor/paket, yıl,
    kilometre, yakıt ve vites kayıtlarını seçer. Alternatif olarak emsaller elle
    veya CSV ile eklenebilir.
 3. Belirgin fiyat aykırıları Tukey IQR yöntemiyle hesaplamadan çıkarılır.
@@ -126,6 +126,12 @@ tanımlanmalıdır; Docker içindeki worker için veritabanı host'u genellikle
 `host.docker.internal`, host üzerinde çalışan worker için `localhost` olur.
 Aralık `PIPELINE_SYNC_INTERVAL_MINUTES` ile değiştirilebilir. Senkron salt-okunur
 çalışır ve yerel `reference_market.csv.gz` dosyasına yazmaz.
+
+Araç seçimi `Marka → Seri → Motor/model → Paket` sırasındadır. Örneğin
+`BMW → 5 Serisi → 520i → M Sport` ve
+`Fiat → Egea → 1.4 Fire → Easy Plus` ayrı seviyelerde gösterilir. Pipeline
+kaynağında motor/model bilgisi bulunmayan ilanlar uydurma bir sınıfa atanmaz;
+`Motor seçeneği belirtilmemiş` altında tutulur.
 
 Repo içindeki pipeline için senkron komutu ayrıca kalite skoru en az `0.65`
 olan kayıtları seçer. Her iki yol da `data/pipeline_reference.csv.gz` yan
