@@ -39,6 +39,7 @@ services:
   celery-worker:
     build: .
     container_name: kazikmi_worker
+    restart: unless-stopped
     command: >
       celery -A kazikmi.queue.broker worker
       --loglevel=info
@@ -63,6 +64,7 @@ services:
   celery-beat:
     build: .
     container_name: kazikmi_beat
+    restart: unless-stopped
     command: >
       celery -A kazikmi.queue.broker beat
       --loglevel=info

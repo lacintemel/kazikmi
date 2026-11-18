@@ -81,18 +81,27 @@
                         </div>
 
                         <div class="form-field catalog-field">
-                            <label for="targetModel">Seri / model <b>*</b></label>
+                            <label for="targetModel">Seri <b>*</b></label>
                             <div class="combo-control">
                                 <input id="targetModel" maxlength="100" placeholder="Önce marka seçin" autocomplete="off" required role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="seriesOptions">
-                                <button class="combo-trigger" type="button" data-combo-trigger="seriesOptions" aria-label="Model seçeneklerini göster"><span></span></button>
+                                <button class="combo-trigger" type="button" data-combo-trigger="seriesOptions" aria-label="Seri seçeneklerini göster"><span></span></button>
                             </div>
-                            <div id="seriesOptions" class="combo-menu" role="listbox" aria-label="Seri ve model seçenekleri"></div>
+                            <div id="seriesOptions" class="combo-menu" role="listbox" aria-label="Seri seçenekleri"></div>
+                        </div>
+
+                        <div class="form-field catalog-field">
+                            <label for="targetVariant">Motor / model <b>*</b></label>
+                            <div class="combo-control">
+                                <input id="targetVariant" maxlength="150" placeholder="Önce seri seçin" autocomplete="off" required role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="variantOptions">
+                                <button class="combo-trigger" type="button" data-combo-trigger="variantOptions" aria-label="Motor ve model seçeneklerini göster"><span></span></button>
+                            </div>
+                            <div id="variantOptions" class="combo-menu" role="listbox" aria-label="Motor ve model seçenekleri"></div>
                         </div>
 
                         <div class="form-field catalog-field">
                             <label for="targetPackage">Paket</label>
                             <div class="combo-control">
-                                <input id="targetPackage" maxlength="200" placeholder="Paket ara veya seç" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="packageOptions">
+                                <input id="targetPackage" maxlength="200" placeholder="Önce motor/model seçin" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="packageOptions">
                                 <button class="combo-trigger" type="button" data-combo-trigger="packageOptions" aria-label="Paket seçeneklerini göster"><span></span></button>
                             </div>
                             <div id="packageOptions" class="combo-menu" role="listbox" aria-label="Paket seçenekleri"></div>
