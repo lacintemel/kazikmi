@@ -216,7 +216,7 @@ def test_market_popularity_uses_local_durable_fallback(tmp_path: Path):
     assert popularity["event_count"] == 10
     assert {group["brand"]["brand"] for group in popularity["top_brands"][:3]} == {
         "BMW",
-        "Mercedes - Benz",
+        "Mercedes-Benz",
         "Audi",
     }
 

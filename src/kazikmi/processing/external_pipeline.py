@@ -31,6 +31,13 @@ WITH ranked_prices AS (
     SELECT listing_id, price
     FROM ranked_prices
     WHERE position = 2
+), latest_staging AS (
+    SELECT DISTINCT ON (source, source_listing_id)
+        source,
+        source_listing_id,
+        raw_payload ->> 'title' AS title
+    FROM staging_listings
+    ORDER BY source, source_listing_id, collected_at DESC, id DESC
 )
 SELECT
     listing.id,
@@ -45,12 +52,16 @@ SELECT
     listing.heavy_damage,
     listing.painted_parts,
     listing.changed_parts,
+    latest_staging.title,
     current_prices.price,
     current_prices.seen_at,
     previous_prices.price AS previous_price
 FROM listings AS listing
 JOIN current_prices ON current_prices.listing_id = listing.id
 LEFT JOIN previous_prices ON previous_prices.listing_id = listing.id
+LEFT JOIN latest_staging ON
+    latest_staging.source = listing.source
+    AND latest_staging.source_listing_id = listing.source_listing_id
 WHERE
     listing.is_active IS TRUE
     AND listing.brand IS NOT NULL

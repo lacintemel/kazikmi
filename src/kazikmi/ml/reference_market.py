@@ -13,6 +13,13 @@ import pandas as pd
 from rapidfuzz import fuzz, process
 from sklearn.linear_model import HuberRegressor
 
+from kazikmi.ml.vehicle_catalog import (
+    normalize_vehicle_catalog_entry,
+    normalize_vehicle_brand,
+    normalize_vehicle_series_query,
+    split_vehicle_package,
+)
+
 REQUIRED_COLUMNS = {
     "reference_id",
     "brand",
@@ -45,6 +52,7 @@ class ReferenceVehicle:
     package: str | None
     year: int
     km: int
+    variant: str | None = None
     fuel_type: str | None = None
     transmission: str | None = None
     damage_level: int = 0
@@ -54,12 +62,14 @@ class ReferenceVehicle:
 class ReferenceOptions:
     brands: tuple[str, ...]
     series: tuple[str, ...]
+    variants: tuple[str, ...]
     packages: tuple[str, ...]
     years: tuple[int, ...]
     fuel_types: tuple[str, ...]
     transmissions: tuple[str, ...]
     selected_brand: str | None = None
     selected_series: str | None = None
+    selected_variant: str | None = None
     selected_package: str | None = None
 
 
@@ -81,6 +91,7 @@ class ReferenceMatch:
     peers: tuple[ReferencePeer, ...]
     matched_brand: str
     matched_series: str
+    matched_variant: str | None
     matched_package: str | None
     pool_size: int
     reference_period: str
@@ -153,8 +164,35 @@ def _load_reference_market_cached(
     if len(frame) < 3:
         raise ReferenceMarketUnavailableError("Referans veri en az üç kayıt içermelidir.")
 
+    frame["brand"] = frame["brand"].map(normalize_vehicle_brand)
+    explicit_variants = (
+        frame["variant"] if "variant" in frame.columns else [None] * len(frame)
+    )
+    catalog_entries = [
+        normalize_vehicle_catalog_entry(
+            brand,
+            series,
+            package,
+            variant=variant,
+        )
+        for brand, series, package, variant in zip(
+            frame["brand"],
+            frame["series"],
+            frame["package"],
+            explicit_variants,
+            strict=True,
+        )
+    ]
+    valid_catalog_rows = [entry is not None for entry in catalog_entries]
+    frame = frame.loc[valid_catalog_rows].copy()
+    catalog_entries = [entry for entry in catalog_entries if entry is not None]
+    frame["series"] = [entry.series for entry in catalog_entries]
+    frame["_variant"] = [entry.variant for entry in catalog_entries]
+    frame["_trim"] = [entry.package for entry in catalog_entries]
     for column in ["brand", "series", "package", "fuel_type", "transmission"]:
         frame[f"_{column}_norm"] = frame[column].map(normalize_name)
+    frame["_variant_norm"] = frame["_variant"].map(normalize_name)
+    frame["_trim_norm"] = frame["_trim"].map(normalize_name)
     for column in ["reference_id", "year", "km", "damage_level", "price"]:
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
     frame = frame.dropna(subset=["reference_id", "brand", "series", "year", "km", "price"])
@@ -211,6 +249,7 @@ def get_reference_options(
     *,
     brand: str | None = None,
     series: str | None = None,
+    variant: str | None = None,
     package: str | None = None,
     minimum_group_size: int = 3,
 ) -> ReferenceOptions:
@@ -221,13 +260,15 @@ def get_reference_options(
         return ReferenceOptions(
             brands=brands,
             series=(),
+            variants=(),
             packages=(),
             years=(),
             fuel_types=(),
             transmissions=(),
         )
 
-    selected_brand = _exact_label(brand, list(brands))
+    brand_query = normalize_vehicle_brand(brand) or brand
+    selected_brand = _exact_label(brand_query, list(brands))
     if selected_brand is None:
         suggestions = ", ".join(_closest_labels(brand, list(brands)))
         raise ReferenceVehicleNotFoundError(
@@ -235,11 +276,13 @@ def get_reference_options(
             + (f". Yakın seçenekler: {suggestions}" if suggestions else "")
         )
     scoped = frame.loc[frame["_brand_norm"].eq(normalize_name(selected_brand))]
-    series_options = _eligible_labels(scoped["series"], minimum=minimum_group_size)
+    catalog_minimum = 1 if normalize_name(selected_brand) == "maserati" else minimum_group_size
+    series_options = _eligible_labels(scoped["series"], minimum=catalog_minimum)
     if series is None:
         return ReferenceOptions(
             brands=brands,
             series=series_options,
+            variants=(),
             packages=(),
             years=(),
             fuel_types=(),
@@ -247,7 +290,8 @@ def get_reference_options(
             selected_brand=selected_brand,
         )
 
-    selected_series = _exact_label(series, list(series_options))
+    series_query = normalize_vehicle_series_query(selected_brand, series) or series
+    selected_series = _exact_label(series_query, list(series_options))
     if selected_series is None:
         suggestions = ", ".join(_closest_labels(series, list(series_options)))
         raise ReferenceVehicleNotFoundError(
@@ -255,27 +299,73 @@ def get_reference_options(
             + (f". Yakın seçenekler: {suggestions}" if suggestions else "")
         )
     scoped = scoped.loc[scoped["_series_norm"].eq(normalize_name(selected_series))]
-    package_options = _eligible_labels(scoped["package"], minimum=minimum_group_size)
+    variant_options = _eligible_labels(scoped["_variant"], minimum=catalog_minimum)
+    selected_variant: str | None = None
     selected_package: str | None = None
+    legacy_package = bool(package and not variant)
+    if variant:
+        selected_variant = _exact_label(variant, list(variant_options))
+        if selected_variant is None:
+            suggestions = ", ".join(_closest_labels(variant, list(variant_options)))
+            raise ReferenceVehicleNotFoundError(
+                f"'{selected_series}' için '{variant}' motor/model seçeneklerinde yok"
+                + (f". Yakın seçenekler: {suggestions}" if suggestions else "")
+            )
+        scoped = scoped.loc[
+            scoped["_variant_norm"].eq(normalize_name(selected_variant))
+        ]
+
+    package_column = "package" if legacy_package else "_trim"
+    package_norm_column = "_package_norm" if legacy_package else "_trim_norm"
+    package_options = (
+        _eligible_labels(scoped[package_column], minimum=catalog_minimum)
+        if variant or legacy_package
+        else ()
+    )
     if package:
         selected_package = _exact_label(package, list(package_options))
         if selected_package is None:
             suggestions = ", ".join(_closest_labels(package, list(package_options)))
             raise ReferenceVehicleNotFoundError(
-                f"'{selected_series}' için '{package}' paket seçeneklerinde yok"
+                f"'{selected_variant or selected_series}' için '{package}' paket seçeneklerinde yok"
                 + (f". Yakın seçenekler: {suggestions}" if suggestions else "")
             )
-        scoped = scoped.loc[scoped["_package_norm"].eq(normalize_name(selected_package))]
+        scoped = scoped.loc[
+            scoped[package_norm_column].eq(normalize_name(selected_package))
+        ]
+
+    # API clients predating the four-level catalog may still analyze at series
+    # level. The web UI requires a variant, while this keeps that contract valid.
+    selection_complete = True
 
     return ReferenceOptions(
         brands=brands,
         series=series_options,
+        variants=variant_options,
         packages=package_options,
-        years=tuple(sorted(scoped["year"].dropna().astype(int).unique().tolist(), reverse=True)),
-        fuel_types=_eligible_labels(scoped["fuel_type"], minimum=minimum_group_size),
-        transmissions=_eligible_labels(scoped["transmission"], minimum=minimum_group_size),
+        years=(
+            tuple(
+                sorted(
+                    scoped["year"].dropna().astype(int).unique().tolist(),
+                    reverse=True,
+                )
+            )
+            if selection_complete
+            else ()
+        ),
+        fuel_types=(
+            _eligible_labels(scoped["fuel_type"], minimum=minimum_group_size)
+            if selection_complete
+            else ()
+        ),
+        transmissions=(
+            _eligible_labels(scoped["transmission"], minimum=minimum_group_size)
+            if selection_complete
+            else ()
+        ),
         selected_brand=selected_brand,
         selected_series=selected_series,
+        selected_variant=selected_variant,
         selected_package=selected_package,
     )
 
@@ -291,6 +381,7 @@ def validate_reference_vehicle(
         path,
         brand=target.brand,
         series=target.series,
+        variant=target.variant,
         package=target.package,
         minimum_group_size=minimum_group_size,
     )
@@ -333,12 +424,20 @@ def validate_reference_vehicle(
                 )
             )
 
+    selected_variant = options.selected_variant
+    selected_package = options.selected_package
+    if target.package and not target.variant and selected_package:
+        legacy_levels = split_vehicle_package(selected_package)
+        selected_variant = legacy_levels.variant
+        selected_package = legacy_levels.package
+
     return ReferenceVehicle(
         brand=options.selected_brand or target.brand,
         series=options.selected_series or target.series,
-        package=options.selected_package,
+        package=selected_package,
         year=target.year,
         km=target.km,
+        variant=selected_variant,
         fuel_type=matched_fuel,
         transmission=matched_transmission,
         damage_level=target.damage_level,
@@ -432,7 +531,8 @@ def find_reference_peers(
         )
     candidates = frame.loc[frame["_brand_norm"].eq(normalize_name(matched_brand))].copy()
 
-    series_options = list(_eligible_labels(candidates["series"], minimum=min_peers))
+    catalog_minimum = 1 if normalize_name(matched_brand) == "maserati" else min_peers
+    series_options = list(_eligible_labels(candidates["series"], minimum=catalog_minimum))
     matched_series = _exact_label(target.series, series_options)
     if matched_series is None:
         examples = ", ".join(_closest_labels(target.series, series_options))
@@ -446,9 +546,29 @@ def find_reference_peers(
     series_candidates = candidates.copy()
     filters_used = ["marka", "seri"]
 
+    matched_variant: str | None = None
+    if target.variant:
+        variant_options = list(
+            _eligible_labels(candidates["_variant"], minimum=catalog_minimum)
+        )
+        variant_match = _exact_label(target.variant, variant_options)
+        if variant_match is None:
+            suggestions = ", ".join(_closest_labels(target.variant, variant_options))
+            raise ReferenceVehicleNotFoundError(
+                f"'{matched_series}' için '{target.variant}' motor/model seçeneklerinde yok"
+                + (f". Yakın seçenekler: {suggestions}" if suggestions else "")
+            )
+        candidates = candidates.loc[
+            candidates["_variant_norm"].eq(normalize_name(variant_match))
+        ]
+        matched_variant = variant_match
+        filters_used.append("motor/model")
+
     matched_package: str | None = None
     if target.package:
-        package_options = list(_eligible_labels(candidates["package"], minimum=min_peers))
+        package_options = list(
+            _eligible_labels(candidates["_trim"], minimum=catalog_minimum)
+        )
         package_match = _exact_label(target.package, package_options)
         if package_match is None:
             suggestions = ", ".join(_closest_labels(target.package, package_options))
@@ -457,7 +577,7 @@ def find_reference_peers(
                 + (f". Yakın seçenekler: {suggestions}" if suggestions else "")
             )
         candidates = candidates.loc[
-            candidates["_package_norm"].eq(normalize_name(package_match))
+            candidates["_trim_norm"].eq(normalize_name(package_match))
         ]
         matched_package = package_match
         filters_used.append("paket")
@@ -507,9 +627,15 @@ def find_reference_peers(
     # Estimate the km curve on a broader but still vehicle-specific scope so a
     # sparse nearest-neighbour set cannot produce an unstable adjustment.
     slope_candidates = series_candidates
+    if matched_variant:
+        variant_scope = slope_candidates.loc[
+            slope_candidates["_variant_norm"].eq(normalize_name(matched_variant))
+        ]
+        if len(variant_scope) >= 30:
+            slope_candidates = variant_scope
     if matched_package:
         package_scope = slope_candidates.loc[
-            slope_candidates["_package_norm"].eq(normalize_name(matched_package))
+            slope_candidates["_trim_norm"].eq(normalize_name(matched_package))
         ]
         if len(package_scope) >= 30:
             slope_candidates = package_scope
@@ -593,6 +719,7 @@ def find_reference_peers(
         peers=tuple(peers),
         matched_brand=matched_brand,
         matched_series=matched_series,
+        matched_variant=matched_variant,
         matched_package=matched_package,
         pool_size=len(candidates),
         reference_period=periods[0] if len(periods) == 1 else "karma",

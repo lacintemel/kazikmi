@@ -46,6 +46,7 @@ def _write_segment_market(path: Path) -> None:
 
 def test_segment_lookup_handles_catalog_punctuation_and_short_series():
     assert get_segment("Mercedes - Benz", "C") == "sedan_c"
+    assert get_segment("Mercedes-Benz", "C Serisi") == "sedan_c"
     assert get_segment("Citroen", "C3") == "hatchback_b"
 
 
@@ -70,7 +71,7 @@ def test_offline_market_returns_three_budget_recommendation_groups(tmp_path: Pat
     assert result.target_segment == "sedan_c"
     assert result.target_segment_label == "C Segment Sedan"
     assert result.segment_median_price is not None
-    assert by_type["same_budget_better"].brand == "Mercedes - Benz"
+    assert by_type["same_budget_better"].brand == "Mercedes-Benz"
     assert by_type["cheaper_same_segment"].brand == "Audi"
     assert by_type["upper_segment_upgrade"].series == "5 Serisi"
     assert by_type["upper_segment_upgrade"].price_delta > 0

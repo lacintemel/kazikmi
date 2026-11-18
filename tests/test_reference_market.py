@@ -98,7 +98,8 @@ def test_find_reference_peers_matches_turkish_names_and_narrows_package(tmp_path
 
     assert match.matched_brand == "BMW"
     assert match.matched_series == "3 Serisi"
-    assert match.matched_package == "320i Sport Line"
+    assert match.matched_variant == "320i"
+    assert match.matched_package == "Sport Line"
     assert len(match.peers) == 3
     assert match.peers[0].price == 1_420_000
     assert match.reference_period == "2026-06"
@@ -116,6 +117,13 @@ def test_reference_options_are_dependent_and_typos_are_not_accepted(tmp_path: Pa
         series="3 serisi",
         package="320i sport line",
     )
+    hierarchical = get_reference_options(
+        path,
+        brand="bmw",
+        series="3 serisi",
+        variant="320i",
+        package="sport line",
+    )
 
     assert root.brands == ("BMW",)
     assert scoped.selected_brand == "BMW"
@@ -124,6 +132,10 @@ def test_reference_options_are_dependent_and_typos_are_not_accepted(tmp_path: Pa
     assert scoped.years == (2022, 2021, 2020)
     assert scoped.fuel_types == ("Benzin",)
     assert scoped.transmissions == ("Otomatik",)
+    assert hierarchical.variants == ("320i",)
+    assert hierarchical.packages == ("Sport Line",)
+    assert hierarchical.selected_variant == "320i"
+    assert hierarchical.selected_package == "Sport Line"
 
     with pytest.raises(ReferenceVehicleNotFoundError, match="Yakın seçenekler: BMW"):
         get_reference_options(path, brand="BWM")
@@ -201,7 +213,8 @@ def test_reference_analysis_uses_only_local_imported_data(tmp_path: Path):
                 params={
                     "brand": "bmw",
                     "series": "3 serisi",
-                    "package": "320i sport line",
+                    "variant": "320i",
+                    "package": "sport line",
                 },
             )
             response = client.post(
@@ -211,7 +224,8 @@ def test_reference_analysis_uses_only_local_imported_data(tmp_path: Path):
                     "target": {
                         "brand": "BMW",
                         "model": "3 Serisi",
-                        "package": "320i Sport Line",
+                        "variant": "320i",
+                        "package": "Sport Line",
                         "year": 2021,
                         "km": 50_000,
                         "price": 1_400_000,
@@ -240,7 +254,9 @@ def test_reference_analysis_uses_only_local_imported_data(tmp_path: Path):
 
     assert response.status_code == 200
     assert options_response.status_code == 200
-    assert options_response.json()["selected_package"] == "320i Sport Line"
+    assert options_response.json()["variants"] == ["320i"]
+    assert options_response.json()["selected_variant"] == "320i"
+    assert options_response.json()["selected_package"] == "Sport Line"
     assert options_response.json()["years"] == [2022, 2021, 2020]
     assert typo_response.status_code == 404
     assert "Yakın seçenekler: BMW" in typo_response.json()["detail"]
@@ -249,5 +265,7 @@ def test_reference_analysis_uses_only_local_imported_data(tmp_path: Path):
     assert payload["valuation"]["method"] == "offline_reference_median"
     assert payload["valuation"]["confidence"] <= 0.82
     assert payload["market_context"]["peer_count"] == 3
+    assert payload["listing"]["variant"] == "320i"
+    assert payload["listing"]["package"] == "Sport Line"
     assert payload["listing"]["seller_type"] == "Çevrimdışı referans veri"
     assert "2026-06" in " ".join(payload["valuation"]["explanation_tr"])

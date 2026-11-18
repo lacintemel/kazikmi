@@ -16,11 +16,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kazikmi.models.listing import Listing
+from kazikmi.ml.vehicle_catalog import (
+    normalize_vehicle_brand,
+    normalize_vehicle_catalog_entry,
+)
 
 PIPELINE_REFERENCE_COLUMNS = [
     "reference_id",
     "brand",
     "series",
+    "variant",
     "package",
     "year",
     "km",
@@ -64,15 +69,25 @@ def pipeline_rows_to_reference(rows: Iterable[Mapping[str, Any]]) -> pd.DataFram
     """Convert selected listing rows to the application's reference contract."""
     converted: list[dict[str, Any]] = []
     for row in rows:
+        brand = normalize_vehicle_brand(row["raw_brand"])
+        catalog = normalize_vehicle_catalog_entry(
+            brand,
+            row["raw_model"],
+            row.get("raw_package"),
+            variant=row.get("variant"),
+        )
+        if catalog is None:
+            continue
         quality = float(row["quality_score"])
         converted.append(
             {
                 # Imported reference IDs are positive. Negative DB IDs provide a
                 # stable, collision-free identity across repeated synchronizations.
                 "reference_id": -abs(int(row["id"])),
-                "brand": row["raw_brand"],
-                "series": row["raw_model"],
-                "package": row.get("raw_package"),
+                "brand": brand,
+                "series": catalog.series,
+                "variant": catalog.variant,
+                "package": catalog.package,
                 "year": int(row["year"]),
                 "km": int(row["km"]),
                 "transmission": row.get("transmission"),
@@ -176,12 +191,23 @@ def external_pipeline_rows_to_reference(
     """Convert the standalone kazikmi-data-pipeline database contract."""
     converted: list[dict[str, Any]] = []
     for row in rows:
+        brand = normalize_vehicle_brand(row["brand"])
+        catalog = normalize_vehicle_catalog_entry(
+            brand,
+            row["model"],
+            row.get("trim"),
+            variant=row.get("variant"),
+            title=row.get("title"),
+        )
+        if catalog is None:
+            continue
         converted.append(
             {
                 "reference_id": -(EXTERNAL_REFERENCE_ID_OFFSET + int(row["id"])),
-                "brand": row["brand"],
-                "series": row["model"],
-                "package": row.get("trim"),
+                "brand": brand,
+                "series": catalog.series,
+                "variant": catalog.variant,
+                "package": catalog.package,
                 "year": int(row["year"]),
                 "km": int(row["km"]),
                 "transmission": row.get("transmission"),
