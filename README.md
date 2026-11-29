@@ -271,3 +271,7 @@ node --check src/kazikmi/frontend/js/app.js
 ```
 
 Mimari ayrıntılar için [docs/architecture.md](docs/architecture.md) dosyasına bakın.
+
+### İsteğe bağlı STIX aktarımı
+
+`ingest_stix.py`, araç değerleme servisinden bağımsız bir Neo4j geliştirme aracıdır. Çalıştırmadan önce yerel Neo4j hesabının parolasını `NEO4J_PASSWORD` ortam değişkenine verin.

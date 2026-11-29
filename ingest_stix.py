@@ -1,10 +1,10 @@
+import os
 import requests
 from neo4j import GraphDatabase
 
 # 1. Neo4j Bağlantı Bilgileri
 NEO4J_URI = "neo4j://127.0.0.1:7687"
 NEO4J_USER = "neo4j"
-NEO4J_PASS = "Temel1975"  # Neo4j kurulumunda belirlediğiniz şifre
 
 # 2. Örnek Gerçek STIX 2.1 JSON Verisi (MITRE ATT&CK Enterprise CTI Reposundan)
 STIX_URL = "https://raw.githubusercontent.com/mitre/cti/master/enterprise-attack/enterprise-attack.json"
@@ -48,11 +48,12 @@ class STIXIngestor:
                     session.run(query, source_id=source_id, target_id=target_id)
 
 if __name__ == "__main__":
+    password = os.environ["NEO4J_PASSWORD"]
     print("MITRE ATT&CK STIX verisi indiriliyor...")
     response = requests.get(STIX_URL)
     stix_data = response.json()
 
-    ingestor = STIXIngestor(NEO4J_URI, NEO4J_USER, NEO4J_PASS)
+    ingestor = STIXIngestor(NEO4J_URI, NEO4J_USER, password)
     ingestor.process_stix_bundle(stix_data)
     ingestor.close()
     print("ETL Aktarımı Başarıyla Tamamlandı!")
