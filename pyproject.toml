@@ -23,6 +23,18 @@ dependencies = [
     "redis>=5.0",
 ]
 
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "httpx",
+    "beautifulsoup4",
+    "lxml",
+    "ruff>=0.3",
+    "mypy>=1.8",
+    "alembic",
+    "playwright",
+]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
