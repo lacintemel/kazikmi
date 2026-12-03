@@ -6,12 +6,14 @@ import pandas as pd
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
-from kazikmi.api.app import app
+from kazikmi.api.app import create_app
 from kazikmi.config import get_settings
 from kazikmi.db import get_session
 from kazikmi.db.local_market import get_local_market_activity_store
 from kazikmi.ml.market_watch import build_market_snapshot
 from kazikmi.ml.reference_market import load_reference_market
+
+app = create_app(coming_soon=False)
 
 
 def _write_catalog(path: Path) -> None:

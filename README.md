@@ -165,6 +165,8 @@ docker compose run --rm api alembic upgrade head
 docker compose up -d api
 ```
 
+Varsayılan olarak yalnızca “Çok Yakında” sayfası yayınlanır. Yerel geliştirmede tam uygulamayı açmak için sistemi yalnızca yerelden erişilebilen bir ortamda çalıştırın, `.env` içinde `API_COMING_SOON=false` ayarlayın ve `docker compose up -d api` komutunu yeniden çalıştırın.
+
 Fiyat analizi: `http://localhost:8000`
 
 Araç Piyasası: `http://localhost:8000/piyasa`

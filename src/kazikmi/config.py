@@ -160,6 +160,7 @@ class APISettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="API_")
 
+    coming_soon: bool = True
     host: str = "0.0.0.0"
     port: int = Field(default=8000, ge=1024, le=65535)
     debug: bool = False

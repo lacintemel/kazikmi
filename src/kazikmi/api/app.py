@@ -56,90 +56,92 @@ async def lifespan(app: FastAPI):
     logger.info("app.shutdown")
 
 
-app = FastAPI(
-    title="KazikMi — Vehicle Price Analysis API",
-    description=(
-        "AI-powered vehicle price analysis and recommendation system. "
-        "Analyzes classified car listings to determine if they are "
-        "underpriced, fairly priced, or overpriced, with explainable reasoning."
-    ),
-    version=__version__,
-    lifespan=lifespan,
-    docs_url="/docs",
-    redoc_url="/redoc",
-)
+def create_app(*, coming_soon: bool) -> FastAPI:
+    if coming_soon:
+        app = FastAPI(openapi_url=None)
 
-# CORS middleware
-cors_origins = [
-    origin.strip()
-    for origin in get_settings().api.cors_origins.split(",")
-    if origin.strip()
-]
+        @app.get("/")
+        @app.get("/promo")
+        @app.get("/piyasa-tanitim")
+        @app.get("/piyasa")
+        async def serve_coming_soon():
+            return FileResponse(FRONTEND_DIR / "coming_soon.html")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+        @app.get("/static/coming_soon_hero.jpg")
+        async def serve_coming_soon_hero():
+            return FileResponse(FRONTEND_DIR / "coming_soon_hero.jpg")
 
-app.add_middleware(
-    AnalysisRateLimitMiddleware,
-    requests_per_minute=get_settings().api.analyze_requests_per_minute,
-)
+        return app
 
-# Register API routers
-app.include_router(health.router, tags=["Health"])
-app.include_router(analyze.router, prefix="/api/v1", tags=["Analysis"])
-app.include_router(listings.router, prefix="/api/v1", tags=["Listings"])
-app.include_router(market.router, prefix="/api/v1", tags=["Market"])
-app.include_router(product.router, prefix="/api/v1", tags=["Product"])
-app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
+    app = FastAPI(
+        title="KazikMi — Vehicle Price Analysis API",
+        description=(
+            "AI-powered vehicle price analysis and recommendation system. "
+            "Analyzes classified car listings to determine if they are "
+            "underpriced, fairly priced, or overpriced, with explainable reasoning."
+        ),
+        version=__version__,
+        lifespan=lifespan,
+        docs_url="/docs",
+        redoc_url="/redoc",
+    )
 
-# ── Coming-soon mode ─────────────────────────────────────────────
-# Set to True to show the "coming soon" page on every frontend route
-# and block public API access.  Flip to False when ready to launch.
-COMING_SOON = False
-# ─────────────────────────────────────────────────────────────────
+    # CORS middleware
+    cors_origins = [
+        origin.strip()
+        for origin in get_settings().api.cors_origins.split(",")
+        if origin.strip()
+    ]
 
-# Frontend: Serve static files and SPA
-app.mount(
-    "/static",
-    StaticFiles(directory=str(FRONTEND_DIR)),
-    name="static",
-)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
-_COMING_SOON_FILE = str(FRONTEND_DIR / "coming_soon.html")
+    app.add_middleware(
+        AnalysisRateLimitMiddleware,
+        requests_per_minute=get_settings().api.analyze_requests_per_minute,
+    )
+
+    # Register API routers
+    app.include_router(health.router, tags=["Health"])
+    app.include_router(analyze.router, prefix="/api/v1", tags=["Analysis"])
+    app.include_router(listings.router, prefix="/api/v1", tags=["Listings"])
+    app.include_router(market.router, prefix="/api/v1", tags=["Market"])
+    app.include_router(product.router, prefix="/api/v1", tags=["Product"])
+    app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
+
+    # Frontend: Serve static files and SPA
+    app.mount(
+        "/static",
+        StaticFiles(directory=str(FRONTEND_DIR)),
+        name="static",
+    )
+
+    @app.get("/", include_in_schema=False)
+    async def serve_frontend():
+        """Serve the main frontend page."""
+        return FileResponse(str(FRONTEND_DIR / "index.html"))
+
+    @app.get("/promo", include_in_schema=False)
+    async def serve_promo():
+        """Serve the self-playing MVP product demo preview."""
+        return FileResponse(str(FRONTEND_DIR / "promo.html"))
+
+    @app.get("/piyasa-tanitim", include_in_schema=False)
+    async def serve_market_promo():
+        """Serve the self-playing vehicle-market product demo preview."""
+        return FileResponse(str(FRONTEND_DIR / "market_promo.html"))
+
+    @app.get("/piyasa", include_in_schema=False)
+    async def serve_market():
+        """Serve the vehicle market watch screen."""
+        return FileResponse(str(FRONTEND_DIR / "market.html"))
+
+    return app
 
 
-@app.get("/", include_in_schema=False)
-async def serve_frontend():
-    """Serve the main frontend page."""
-    if COMING_SOON:
-        return FileResponse(_COMING_SOON_FILE)
-    return FileResponse(str(FRONTEND_DIR / "index.html"))
-
-
-@app.get("/promo", include_in_schema=False)
-async def serve_promo():
-    """Serve the self-playing MVP product demo preview."""
-    if COMING_SOON:
-        return FileResponse(_COMING_SOON_FILE)
-    return FileResponse(str(FRONTEND_DIR / "promo.html"))
-
-
-@app.get("/piyasa-tanitim", include_in_schema=False)
-async def serve_market_promo():
-    """Serve the self-playing vehicle-market product demo preview."""
-    if COMING_SOON:
-        return FileResponse(_COMING_SOON_FILE)
-    return FileResponse(str(FRONTEND_DIR / "market_promo.html"))
-
-
-@app.get("/piyasa", include_in_schema=False)
-async def serve_market():
-    """Serve the vehicle market watch screen."""
-    if COMING_SOON:
-        return FileResponse(_COMING_SOON_FILE)
-    return FileResponse(str(FRONTEND_DIR / "market.html"))
+app = create_app(coming_soon=get_settings().api.coming_soon)

@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from kazikmi.api.app import app
+from kazikmi.api.app import create_app
 from kazikmi.config import get_settings
 from kazikmi.db import get_session
 from kazikmi.ml.reference_market import (
@@ -17,6 +17,8 @@ from kazikmi.ml.reference_market import (
     get_reference_options,
     load_reference_market,
 )
+
+app = create_app(coming_soon=False)
 
 
 def _write_reference_data(path: Path) -> None:
