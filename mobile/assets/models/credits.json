@@ -1,0 +1,324 @@
+{
+  "bmw 3 serisi": {
+    "file": "bmw-3-serisi.jpg",
+    "author": "Vauxford",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2019_BMW_318d_SE_Automatic_2.0_Front.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "volkswagen golf": {
+    "file": "volkswagen-golf.jpg",
+    "author": "Vauxford",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2020_Volkswagen_Golf_Style_1.5_Front.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "fiat egea": {
+    "file": "fiat-egea.jpg",
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Fiat_Tipo_Sedan_Facelift_Leonberg_2022_1X7A0412.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "honda city": {
+    "file": "honda-city.jpg",
+    "author": "© M 93",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:Honda_City_1.5_i-VTEC_V_(VIII,_Facelift)_%E2%80%93_f_22032025.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  },
+  "hyundai i20": {
+    "file": "hyundai-i20.jpg",
+    "author": "© M 93",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:Hyundai_i20_(III,_Facelift)_%E2%80%93_f_11102025.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  },
+  "opel corsa": {
+    "file": "opel-corsa.jpg",
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Opel_Corsa-e_at_IAA_2019_IMG_0738.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "renault clio": {
+    "file": "renault-clio.jpg",
+    "author": "© M 93",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:Renault_Clio_(V,_Facelift)_%E2%80%93_f_02092025.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  },
+  "toyota corolla": {
+    "file": "toyota-corolla.jpg",
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Toyota_Corolla_Hybrid_(E210)_IMG_4338.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "renault megane": {
+    "file": "renault-megane.jpg",
+    "author": "Vauxford",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2017_Renault_Megane_Dynamique_S_NAV_DC_1.5_Front.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "ford focus": {
+    "file": "ford-focus.jpg",
+    "author": "Vauxford",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2018_Ford_Focus_Titanium_X_1.0.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "peugeot 308": {
+    "file": "peugeot-308.jpg",
+    "author": "A.BourgeoisP",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2022_-_Peugeot_308_III_(C)_-_121.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "bmw 5 serisi": {
+    "file": "bmw-5-serisi.jpg",
+    "author": "Alexander-93",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:BMW_G60_520i_1X7A2443.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "citroen c3": {
+    "file": "citroen-c3.jpg",
+    "author": "© M 93",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:Citro%C3%ABn_C3_Hybrid_110_%C3%AB-DSC6_Max_(IV)_%E2%80%93_f_05042026.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  },
+  "opel astra": {
+    "file": "opel-astra.jpg",
+    "author": "© M 93",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:Opel_Astra_1.2_Turbo_Ultimate_(L)_%E2%80%93_f_13122024.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  },
+  "suzuki swift": {
+    "file": "suzuki-swift.jpg",
+    "author": "Alexander-93",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Suzuki_Swift_(2024)_hybrid_DSC_6076.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "volkswagen polo": {
+    "file": "volkswagen-polo.jpg",
+    "author": "© M 93",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:VW_Polo_beats_(VI)_%E2%80%93_f_03032019.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  },
+  "nissan micra": {
+    "file": "nissan-micra.jpg",
+    "author": "Elise240SX",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2015_Nissan_Micra_SR_in_Brilliant_Silver,_front_right,_2024-10-11.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "volkswagen passat": {
+    "file": "volkswagen-passat.jpg",
+    "author": "Vauxford",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2017_Volkswagen_Passat_SE_Business_TDi_BM_2.0.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "seat leon": {
+    "file": "seat-leon.jpg",
+    "author": "Vauxford",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2020_SEAT_Leon_FR_TSi_Evo_1.5_Front.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "toyota yaris": {
+    "file": "toyota-yaris.jpg",
+    "author": "Vauxford",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2020_Toyota_Yaris_Design_HEV_CVT_1.5_Front.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "byd dolphin": {
+    "file": "byd-dolphin.jpg",
+    "author": "User3204",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2021_BYD_Dolphin_EV_(front).jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "hyundai i10": {
+    "file": "hyundai-i10.jpg",
+    "author": "© M 93",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:Hyundai_i10_1.0_Intro_(III)_%E2%80%93_f_03012021.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  },
+  "skoda fabia": {
+    "file": "skoda-fabia.jpg",
+    "author": "Alexander-93",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:%C5%A0koda_Fabia_IV_1X7A7110_(cropped).jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "kia rio": {
+    "file": "kia-rio.jpg",
+    "author": "Vauxford",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2021_Kia_Rio_3_MHEV_facelift_1.0.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "honda civic": {
+    "file": "honda-civic.jpg",
+    "author": "Elise240SX",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2022_Honda_Civic_Touring_in_Lunar_Silver_Metallic,_Front_Left,_05-10-2022.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "audi a3": {
+    "file": "audi-a3.jpg",
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Audi_A3_8Y_Sedan_IMG_5936.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "audi a4": {
+    "file": "audi-a4.jpg",
+    "author": "Alexander-93",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Audi_A4_B9_sedans_(FL)_1X7A2441.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "dacia duster": {
+    "file": "dacia-duster.jpg",
+    "author": "© M 93",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:Dacia_Duster_TCe_130_Extreme_(III)_%E2%80%93_f_13102024.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  },
+  "fiat linea": {
+    "file": "fiat-linea.jpg",
+    "author": "order_242 from Chile",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Fiat_Linea_1.4_TJet_Dynamic_2010_(16452173783)_(cropped).jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "mercedes-benz c serisi": {
+    "file": "mercedes-benz-c-serisi.jpg",
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Mercedes-Benz_W206_IMG_5796.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "mercedes-benz e serisi": {
+    "file": "mercedes-benz-e-serisi.jpg",
+    "author": "Alexander-93",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Mercedes-Benz_W214_1X7A1841.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "honda jazz": {
+    "file": "honda-jazz.jpg",
+    "author": "Niels de Wit from Lunteren, The Netherlands",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:1985_Honda_Jazz_1.2_Luxe_Hondamatic_(16325497345).jpg",
+    "terms": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "fiat panda": {
+    "file": "fiat-panda.jpg",
+    "author": "Vauxford",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2018_Fiat_Panda_Easy_1.2.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "kia cerato": {
+    "file": "kia-cerato.jpg",
+    "author": "LuvsMG481",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2019_Kia_Cerato_S_hatchback_front.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "volkswagen jetta": {
+    "file": "volkswagen-jetta.jpg",
+    "author": "Mr.choppers",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2019_Volkswagen_Jetta_1.4T_R-Line_in_Haba%C3%B1ero_Orange_Metallic,_front_right.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "dacia jogger": {
+    "file": "dacia-jogger.jpg",
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2023_Dacia_Jogger_DSC_7288.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "seat ibiza": {
+    "file": "seat-ibiza.jpg",
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2026_SEAT_Ibiza_FR_6F_Auto_Zuerich_2025_DSC_3262.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "mg mg4": {
+    "file": "mg-mg4.jpg",
+    "author": "© M 93",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:MG4_Electric_%E2%80%93_f_21042025.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  },
+  "subaru levorg": {
+    "file": "subaru-levorg.jpg",
+    "author": "TTTNIS",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:2014-2017_Subaru_Levorg_GT-S_EyeSight.jpg",
+    "terms": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "kia ceed": {
+    "file": "kia-ceed.jpg",
+    "author": "Vauxford",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2018_Kia_Ceed_First_Edition_1.4_Front.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "cupra born": {
+    "file": "cupra-born.jpg",
+    "author": "© M 93",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:Cupra_Born_%E2%80%93_f_03042026.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  },
+  "peugeot 208": {
+    "file": "peugeot-208.jpg",
+    "author": "© M 93",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:Peugeot_208_PureTech_130_EAT8_Allure_GT-Line_(II)_%E2%80%93_f_17102021.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  },
+  "skoda octavia": {
+    "file": "skoda-octavia.jpg",
+    "author": "Mike-fiesta",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Skoda_Octavia_IV_liftback_(cropped).jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "skoda scala": {
+    "file": "skoda-scala.jpg",
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Skoda_Scala_IMG_3560.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "toyota c-hr": {
+    "file": "toyota-c-hr.jpg",
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Toyota_C-HR_Hybrid_(AX20)_DSC_7239.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "volvo v40": {
+    "file": "volvo-v40.jpg",
+    "author": "M 93",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:Volvo_V40_D3_Summum_Designpaket_(II)_%E2%80%93_Frontansicht,_17._September_2012,_D%C3%BCsseldorf.jpg",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  }
+}
