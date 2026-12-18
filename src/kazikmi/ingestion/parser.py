@@ -64,7 +64,7 @@ class CSSParsingStrategy:
     """
     Primary strategy: CSS selector-based parsing.
 
-    Targets market.example's known HTML structure. This is the fastest
+    Targets the supported listing HTML structure. This is the fastest
     and most precise strategy, but also the most fragile to HTML changes.
     """
 

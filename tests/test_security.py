@@ -47,3 +47,13 @@ def test_rejects_unsafe_urls(url, listing_host):
 def test_requires_listing_path_for_live_analysis(listing_host):
     with pytest.raises(UnsafeUrlError):
         validate_marketplace_url("https://market.example/vasita-otomobil", require_listing=True)
+
+
+def test_feedback_hosts_respect_existing_configuration(monkeypatch):
+    monkeypatch.setenv("SCRAPE_ALLOWED_HOSTS", "market.example")
+    settings = Settings(_env_file=None)
+    monkeypatch.setattr("kazikmi.security.get_settings", lambda: settings)
+    url = "https://market.example/ilan/123"
+    assert validate_marketplace_url(url, require_listing=True) == url
+    with pytest.raises(UnsafeUrlError):
+        validate_marketplace_url("https://unrelated.example/ilan/123", require_listing=True)

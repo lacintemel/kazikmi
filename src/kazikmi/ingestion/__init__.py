@@ -1,1 +1,1 @@
-"""Ingestion package — data collection from classified marketplaces."""
+"""Parse supplied vehicle records locally."""

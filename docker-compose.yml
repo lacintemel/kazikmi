@@ -44,7 +44,7 @@ services:
       celery -A kazikmi.queue.broker worker
       --loglevel=info
       --concurrency=4
-      --queues=scraping,processing,ml
+      --queues=processing,ml
     depends_on:
       postgres:
         condition: service_healthy

@@ -31,7 +31,6 @@ app.conf.update(
 
     # Task routing — separate queues for different workloads
     task_routes={
-        "kazikmi.queue.tasks.scrape_listing": {"queue": "scraping"},
         "kazikmi.queue.tasks.process_listing": {"queue": "processing"},
         "kazikmi.queue.tasks.stage_listing": {"queue": "processing"},
         "kazikmi.queue.tasks.clean_staged_listings": {"queue": "processing"},
@@ -41,15 +40,6 @@ app.conf.update(
         "kazikmi.queue.tasks.compute_features": {"queue": "ml"},
         "kazikmi.queue.tasks.run_predictions": {"queue": "ml"},
         "kazikmi.queue.tasks.train_valuation_model": {"queue": "ml"},
-        "kazikmi.queue.tasks.check_price_alerts": {"queue": "scraping"},
-        "kazikmi.queue.tasks.crawl_segment": {"queue": "scraping"},
-    },
-
-    # Rate limiting per task type
-    task_annotations={
-        "kazikmi.queue.tasks.scrape_listing": {
-            "rate_limit": "60/m",  # Max 60 scrapes per minute
-        },
     },
 
     # Worker settings

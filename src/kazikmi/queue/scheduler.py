@@ -16,22 +16,6 @@ settings = get_settings()
 
 # Periodic task schedule
 app.conf.beat_schedule = {
-    # ── Data Collection ──────────────────────────────────────────
-    "crawl-all-segments-every-3-days": {
-        "task": "kazikmi.queue.tasks.crawl_segment",
-        "schedule": timedelta(days=3),
-        "kwargs": {"max_pages": 100},
-        "options": {"queue": "scraping"},
-    },
-    "crawl-popular-brands-every-3-days": {
-        "task": "kazikmi.queue.tasks.crawl_segment",
-        "schedule": timedelta(days=3),
-        "kwargs": {
-            "filters": {"price_min": 200000, "price_max": 5000000},
-            "max_pages": 50,
-        },
-        "options": {"queue": "scraping"},
-    },
     "clean-staged-listings-hourly": {
         "task": "kazikmi.queue.tasks.clean_staged_listings",
         "schedule": crontab(minute=15),
@@ -47,7 +31,7 @@ app.conf.beat_schedule = {
     # ── Feature Computation ────────────────────────────────────
     "recompute-features-daily": {
         "task": "kazikmi.queue.tasks.compute_features",
-        "schedule": crontab(hour=5, minute=0),  # 5:00 AM daily, after crawl
+        "schedule": crontab(hour=5, minute=0),  # 5:00 AM daily, after data refresh
         "kwargs": {"listing_id": -1},  # -1 = batch all pending
         "options": {"queue": "ml"},
     },
@@ -64,11 +48,5 @@ app.conf.beat_schedule = {
         "schedule": crontab(hour=3, minute=0, day_of_week="sunday"),
         "kwargs": {"minimum_rows": 100},
         "options": {"queue": "ml"},
-    },
-    "check-price-alerts-every-6-hours": {
-        "task": "kazikmi.queue.tasks.check_price_alerts",
-        "schedule": crontab(minute=30, hour="*/6"),
-        "kwargs": {"limit": 100},
-        "options": {"queue": "scraping"},
     },
 }

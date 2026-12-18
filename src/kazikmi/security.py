@@ -1,4 +1,4 @@
-"""Security helpers shared by API and ingestion layers."""
+"""Validate optional listing references submitted with product feedback."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ class UnsafeUrlError(ValueError):
 
 def allowed_marketplace_hosts() -> tuple[str, ...]:
     """Return normalized marketplace host names from configuration."""
-    configured = get_settings().scrape.allowed_hosts
+    configured = get_settings().feedback_allowed_hosts
     return tuple(
         host.strip().lower().rstrip(".")
         for host in configured.split(",")
@@ -22,11 +22,7 @@ def allowed_marketplace_hosts() -> tuple[str, ...]:
 
 
 def validate_marketplace_url(url: str, *, require_listing: bool = False) -> str:
-    """Validate and normalize a marketplace URL before any network request.
-
-    Only HTTPS, configured marketplace hosts and the default HTTPS port are
-    accepted. The same function is also applied to redirect destinations.
-    """
+    """Validate feedback links without opening them."""
     candidate = url.strip()
     if not candidate or len(candidate) > 2048:
         raise UnsafeUrlError("Geçerli bir ilan adresi girin")
@@ -48,5 +44,5 @@ def validate_marketplace_url(url: str, *, require_listing: bool = False) -> str:
     if require_listing and "/ilan/" not in parsed.path:
         raise UnsafeUrlError("Adres bir ilan detay sayfasına ait değil")
 
-    # Fragments never affect the fetched resource and are removed for stable IDs.
+    # Remove fragments for stable IDs.
     return urlunsplit(("https", parsed.netloc.lower(), parsed.path, parsed.query, ""))
