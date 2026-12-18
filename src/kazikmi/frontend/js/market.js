@@ -286,8 +286,10 @@ function showInstrument(item, shouldScroll = false, eventType = 'view') {
     change.querySelector('strong').textContent =
         `${signedPercent(item.change_pct)} · ${signedPrice(item.change_amount)}`;
     document.getElementById('spotlightVehicle').textContent = referenceLabel(item);
+    const observed = item.last_observed?.slice(0, 10).split('-').reverse().join('.');
     document.getElementById('spotlightSamples').textContent =
-        '—';
+        priceFormatter.format(item.cohort_count) + ' ilan' + (observed ? ' · Son gözlem ' + observed : '');
+    loadIndexEstimate(item);
     updateSpotlightActions();
     spotlight.hidden = false;
     loadInstrumentHistory(item);
@@ -327,6 +329,28 @@ function updateSpotlightActions() {
     watchButton.classList.toggle('active', watched);
     compareButton.textContent = compared ? 'Karşılaştırmada ✓' : 'Karşılaştırmaya ekle';
     watchButton.textContent = watched ? 'Takipte ✓' : 'Takip listesine al';
+}
+
+async function loadIndexEstimate(item) {
+    const panel = document.getElementById('indexEstimate');
+    panel.hidden = true;
+    if (!item.model) return;
+    const params = new URLSearchParams({symbol: item.symbol, year: item.reference_year});
+    try {
+        const response = await fetch(`${MARKET_API}/insights?${params}`);
+        if (!response.ok) return;
+        const {index_estimate: estimate} = await response.json();
+        if (!estimate || selectedInstrument !== item) return;
+        panel.textContent = [
+            `Kazık mı? · ${estimate.segment} segmenti · ${estimate.target_period.slice(0, 7)} tahmini`,
+            formatPrice(estimate.estimated_price),
+            `${estimate.base_period.slice(0, 7)} dönemindeki ${estimate.sample_count} ilanın medyanı ${formatPrice(estimate.base_price)}`,
+            'Aylık segment değişimleri uygulanmıştır. Bireysel araç özellikleri ve Radar filtreleri hesaba katılmaz.',
+        ].join(' · ');
+        panel.hidden = false;
+    } catch {
+        // The optional projection never replaces the observed quote.
+    }
 }
 
 async function loadInstrumentHistory(item) {
