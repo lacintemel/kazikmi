@@ -79,7 +79,7 @@ def test_rejects_bmw_package_names_misclassified_as_series():
     assert normalize_vehicle_catalog_entry("BMW", "SPORT LINE", None) is None
 
 
-def test_normalizes_maserati_marketplace_series():
+def test_normalizes_maserati_series():
     assert normalize_vehicle_catalog_entry("MASERATI", "GHIBLI", "3.0") == (
         "Ghibli",
         "3.0",

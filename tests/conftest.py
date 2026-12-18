@@ -15,7 +15,7 @@ def sample_listing_data() -> dict:
     """Typical listing data dict used across multiple tests."""
     return {
         "external_id": "1234567890",
-        "url": "https://www.market.example/ilan/vasita-otomobil/1234567890/detay",
+        "url": "https://www.example.com/ilan/vasita-otomobil/1234567890/detay",
         "raw_title": "BMW 3 Serisi 320i Sport Line 2021",
         "price": 1_500_000,
         "year": 2021,
@@ -43,7 +43,7 @@ def sample_listing_cheap() -> dict:
     return {
         "id": 42,
         "external_id": "9876543210",
-        "url": "https://www.market.example/ilan/vasita-otomobil/9876543210/detay",
+        "url": "https://www.example.com/ilan/vasita-otomobil/9876543210/detay",
         "raw_title": "BMW 3 Serisi 320i 2020",
         "price": 1_200_000,
         "year": 2020,
@@ -62,7 +62,7 @@ def sample_listing_expensive() -> dict:
     return {
         "id": 99,
         "external_id": "5555555555",
-        "url": "https://www.market.example/ilan/vasita-otomobil/5555555555/detay",
+        "url": "https://www.example.com/ilan/vasita-otomobil/5555555555/detay",
         "raw_title": "BMW 3 Serisi 320i M Sport 2022",
         "price": 2_000_000,
         "year": 2022,
@@ -77,11 +77,11 @@ def sample_listing_expensive() -> dict:
 
 @pytest.fixture
 def sample_html_listing() -> str:
-    """Minimal HTML that mimics a market.example listing page."""
+    """Minimal HTML that mimics a vehicle listing page."""
     return """
     <html>
     <head>
-        <title>BMW 3 Serisi 320i Sport Line - Kazık mı?</title>
+        <title>BMW 3 Serisi 320i Sport Line - Örnek İlan</title>
     </head>
     <body>
         <h1 class="classifiedDetailTitle">BMW 3 Serisi 320i Sport Line</h1>

@@ -227,7 +227,7 @@ def test_automatic_marketplace_analysis_is_disabled():
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/analyze",
-            json={"url": "https://www.market.example/ilan/example"},
+            json={"url": "https://www.example.com/ilan/example"},
         )
 
     assert response.status_code == 410
@@ -411,7 +411,7 @@ def test_price_alerts_are_disabled_without_smtp_configuration():
             "/api/v1/alerts",
             json={
                 "visitor_id": "visitor_12345678",
-                "listing_url": "https://www.market.example/ilan/vasita-otomobil/1234567890/detay",
+                "listing_url": "https://www.example.com/ilan/vasita-otomobil/1234567890/detay",
                 "email": "user@example.com",
                 "target_price": 1_000_000,
             },

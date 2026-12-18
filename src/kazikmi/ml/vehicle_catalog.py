@@ -1,4 +1,4 @@
-"""Derive variant and trim levels from catalog labels."""
+"""Derive vehicle variant and trim levels from catalog labels."""
 
 from __future__ import annotations
 

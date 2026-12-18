@@ -262,7 +262,7 @@ def valuate_manual_comparables(
     explanation = [
         "Çevrimdışı emsallerin medyanı kullanıldı",
         f"Emsal fiyat aralığı {lower_bound:,}–{upper_bound:,} TL",
-        "Harici bir siteye otomatik ağ isteği yapılmadı",
+        "Harici ilan sitelerine otomatik istek gönderilmedi",
     ]
     if normalize_km:
         explanation.append(

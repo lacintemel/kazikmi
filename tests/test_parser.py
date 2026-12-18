@@ -40,7 +40,7 @@ class TestRawListingData:
 class TestCSSParsingStrategy:
     def test_parses_full_listing(self, sample_html_listing):
         strategy = CSSParsingStrategy()
-        url = "https://www.market.example/ilan/vasita/1234567890/detay"
+        url = "https://www.example.com/ilan/vasita/1234567890/detay"
         result = strategy.parse(sample_html_listing, url)
 
         assert result is not None
@@ -60,14 +60,14 @@ class TestCSSParsingStrategy:
 
     def test_extract_id_from_url(self):
         strategy = CSSParsingStrategy()
-        assert strategy._extract_id("https://market.example/ilan/x/1234567890/detay") == "1234567890"
+        assert strategy._extract_id("https://example.com/ilan/x/1234567890/detay") == "1234567890"
         assert strategy._extract_id("https://example.com/short") is None
 
 
 class TestJsonLdParsingStrategy:
     def test_parses_json_ld(self, sample_html_json_ld):
         strategy = JsonLdParsingStrategy()
-        url = "https://www.market.example/ilan/x/1234567890/detay"
+        url = "https://www.example.com/ilan/x/1234567890/detay"
         result = strategy.parse(sample_html_json_ld, url)
 
         assert result is not None
@@ -100,14 +100,14 @@ class TestRegexFallbackStrategy:
 class TestListingParser:
     def test_css_strategy_first(self, sample_html_listing):
         parser = ListingParser()
-        url = "https://www.market.example/ilan/x/1234567890/detay"
+        url = "https://www.example.com/ilan/x/1234567890/detay"
         result = parser.parse(sample_html_listing, url)
         assert result is not None
         assert result.external_id == "1234567890"
 
     def test_fallback_to_json_ld(self, sample_html_json_ld):
         parser = ListingParser()
-        url = "https://www.market.example/ilan/x/1234567890/detay"
+        url = "https://www.example.com/ilan/x/1234567890/detay"
         result = parser.parse(sample_html_json_ld, url)
         assert result is not None
 

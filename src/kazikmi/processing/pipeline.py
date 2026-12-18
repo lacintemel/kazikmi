@@ -34,6 +34,7 @@ async def stage_raw_listing(
     """Persist a parsed observation without declaring it trusted."""
     raw = RawListingData(**payload)
     staged = RawListing(
+        source="import",
         pipeline_run_id=pipeline_run_id,
         external_id=raw.external_id,
         url=raw.url,
