@@ -474,21 +474,21 @@ async function refreshCatalogScope() {
     if (refreshId !== catalogRefreshId) return;
     variantInput.value = variantOptions.selected_variant;
     const packageValue = packageInput.value.trim();
-    if (!packageValue) {
-        renderCatalogOptions(variantOptions);
-        return;
-    }
     const selectedPackage = exactCatalogValue(packageValue, variantOptions.packages || []);
-    if (!selectedPackage) {
+    if (packageValue && !selectedPackage) {
         renderCatalogOptions(variantOptions);
         return;
     }
-    const packageOptions = await requestReferenceOptions({
+    const year = document.getElementById('targetYear').value;
+    const fuel = document.getElementById('targetFuel').value;
+    const packageOptions = selectedPackage || year || fuel ? await requestReferenceOptions({
         ...variantParams,
         package: selectedPackage,
-    });
+        year,
+        fuel_type: fuel,
+    }) : variantOptions;
     if (refreshId !== catalogRefreshId) return;
-    packageInput.value = packageOptions.selected_package;
+    packageInput.value = packageOptions.selected_package || '';
     renderCatalogOptions(packageOptions);
 }
 
@@ -505,6 +505,14 @@ async function initializeReferenceSelectors() {
         });
         document.getElementById('targetVariant').addEventListener('change', () => {
             clearTargetFields(['targetPackage', 'targetYear', 'targetFuel', 'targetTransmission']);
+            refreshCatalogScope().catch(error => showError(error.message));
+        });
+        document.getElementById('targetYear').addEventListener('change', () => {
+            clearTargetFields(['targetFuel', 'targetTransmission']);
+            refreshCatalogScope().catch(error => showError(error.message));
+        });
+        document.getElementById('targetFuel').addEventListener('change', () => {
+            clearTargetFields(['targetTransmission']);
             refreshCatalogScope().catch(error => showError(error.message));
         });
         document.getElementById('targetPackage').addEventListener('change', () => {
@@ -647,6 +655,8 @@ async function validateCatalogTarget(target) {
         series: target.model,
         variant: target.variant,
         package: target.package,
+        year: target.year,
+        fuel_type: target.fuel_type,
     });
     if (!options.years.includes(target.year)) {
         throw new Error(`Yıl: ${target.year} seçilen araç için katalog seçeneklerinde yok.`);
@@ -900,7 +910,7 @@ function renderResults(data) {
     renderMarketRecommendations(data.cross_vehicle_alternatives || []);
     const isOfflineReference = data.valuation?.method === 'offline_reference_median';
     document.getElementById('valuationMethodSubtitle').textContent = isOfflineReference
-        ? '2026-06 çevrimdışı referans medyanı'
+        ? 'İlan medyanı'
         : 'Kendi seçtiğiniz emsallerin medyanı';
     document.getElementById('actionStatus').textContent = '';
     const section = document.getElementById('resultsSection');

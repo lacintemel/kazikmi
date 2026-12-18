@@ -25,7 +25,7 @@
                 <a href="/piyasa" class="active" aria-current="page">Araç piyasası <span>YENİ</span></a>
             </nav>
             <div class="header-meta market-header-meta" aria-label="Veri durumu">
-                <span class="status-item"><i class="status-dot"></i>Yerel piyasa açık</span>
+                <span class="status-item"><i class="status-dot"></i>İlan piyasası</span>
             </div>
         </div>
     </header>
@@ -88,7 +88,7 @@
                     <label><span>KASA</span><select id="budgetBody"><option value="">Fark etmez</option></select></label>
                     <button class="budget-submit" type="submit"><span>Alternatifleri bul</span><b>→</b></button>
                 </form>
-                <div id="budgetFinderStatus" class="budget-status">Filtreler yerel katalogdaki gerçek seçeneklerle çalışır.</div>
+                <div id="budgetFinderStatus" class="budget-status">Filtreler ilanlardaki gerçek seçeneklerle çalışır.</div>
                 <div id="budgetResults" class="budget-results" hidden></div>
             </section>
 
@@ -101,7 +101,7 @@
                     <small id="spotlightPeriod">REFERANS FİYAT</small>
                     <strong id="spotlightPrice">—</strong>
                 </div>
-                <div id="spotlightChange" class="spotlight-change"><strong>—</strong><small>2025 bazına göre</small></div>
+                <div id="spotlightChange" class="spotlight-change"><strong>—</strong><small>Aylık medyan farkı</small></div>
                 <div class="spotlight-meta">
                     <span><small>REFERANS ARAÇ</small><b id="spotlightVehicle">—</b></span>
                 </div>
@@ -142,8 +142,8 @@
                     </div>
                     <div class="board-period">
                         <small>DEĞİŞİM DÖNEMİ</small>
-                        <strong id="marketPeriod">2025 → 2026-06</strong>
-                        <span><i></i> Tahmini referans</span>
+                        <strong id="marketPeriod">—</strong>
+                        <span><i></i> İlan medyanı</span>
                     </div>
                 </header>
 
@@ -165,11 +165,11 @@
                 <div class="method-index">i</div>
                 <div>
                     <strong>Bu ekrandaki “fark” neyi gösteriyor?</strong>
-                    <p id="changeBasis">Aynı araç kayıtlarının iki referans dönemi arasındaki medyan değişimidir.</p>
+                    <p id="changeBasis">İki gözlem ayının ilan medyanları karşılaştırılır.</p>
                 </div>
                 <div>
                     <strong>Canlı borsa değildir</strong>
-                    <p>Fiyatlar gerçekleşmiş satış veya anlık ilan fiyatı değil, yerel veri setinden üretilen tahmini piyasa göstergeleridir.</p>
+                    <p>Hesaplamalarda ilan fiyatları kullanılır. Gerçek satış fiyatları farklı olabilir.</p>
                 </div>
             </aside>
         </section>
@@ -181,6 +181,6 @@
             <p>Referans göstergeleri bilgilendirme amaçlıdır; alım-satım teklifi değildir.</p>
         </div>
     </footer>
-    <script src="/static/js/market.js?v=20260801-3"></script>
+    <script src="/static/js/market.js?v=20261218-2"></script>
 </body>
 </html>

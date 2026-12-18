@@ -43,12 +43,14 @@ function formatPrice(value) {
 }
 
 function signedPrice(value) {
+    if (value == null) return '—';
     const number = Number(value) || 0;
     const sign = number > 0 ? '+' : number < 0 ? '−' : '';
     return `${sign}${priceFormatter.format(Math.abs(number))} TL`;
 }
 
 function signedPercent(value) {
+    if (value == null) return 'Geçmiş veri yetersiz';
     const number = Number(value) || 0;
     const sign = number > 0 ? '+' : number < 0 ? '−' : '';
     return `${sign}%${percentFormatter.format(Math.abs(number))}`;
@@ -136,7 +138,7 @@ function createIdentity(item, rank = null) {
 function createPrice(item) {
     const cell = createElement('span', 'market-price');
     cell.appendChild(createElement('strong', '', formatPrice(item.current_price)));
-    cell.appendChild(createElement('small', '', `${item.reference_period} tahmini medyan`));
+    cell.appendChild(createElement('small', '', `${item.reference_period} ilan medyanı`));
     return cell;
 }
 
@@ -222,7 +224,7 @@ function renderTicker(groups) {
 
 function renderOverviewMeta(data) {
     document.getElementById('catalogCount').textContent =
-        `${priceFormatter.format(data.total_brands)} marka · ${priceFormatter.format(data.total_models)} model`;
+        `${priceFormatter.format(data.total_brands)} marka · ${priceFormatter.format(data.total_series)} seri · ${priceFormatter.format(data.total_variants)} motor/model`;
     document.getElementById('marketPeriod').textContent =
         `${data.baseline_period} → ${data.reference_period}`;
     document.getElementById('changeBasis').textContent = data.change_basis;
@@ -277,7 +279,7 @@ function showInstrument(item, shouldScroll = false, eventType = 'view') {
     const spotlight = document.getElementById('instrumentSpotlight');
     document.getElementById('spotlightSymbol').textContent = item.symbol;
     document.getElementById('spotlightName').textContent = instrumentName(item);
-    document.getElementById('spotlightPeriod').textContent = `${item.reference_period} TAHMİNİ MEDYAN`;
+    document.getElementById('spotlightPeriod').textContent = `${item.reference_period} İLAN MEDYANI`;
     document.getElementById('spotlightPrice').textContent = formatPrice(item.current_price);
     const change = document.getElementById('spotlightChange');
     change.className = `spotlight-change ${item.direction}`;
@@ -687,7 +689,7 @@ function renderCompare() {
         const metrics = createElement('div', 'compare-metrics');
         [
             ['Yıl / km', referenceLabel(item)],
-            ['2025 farkı', signedPercent(item.change_pct)],
+            ['Aylık fark', signedPercent(item.change_pct)],
         ].forEach(([label, value]) => {
             const row = document.createElement('span');
             row.append(createElement('span', '', label), createElement('b', '', value));
