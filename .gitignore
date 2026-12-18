@@ -11,6 +11,7 @@ htmlcov/
 
 # Environment
 .env
+.env.*
 .venv/
 venv/
 
@@ -30,6 +31,8 @@ src/kazikmi/ml/models/*/
 # Database
 *.db
 *.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
 
 # Logs
 *.log
@@ -49,6 +52,8 @@ data/debug_snapshots/
 # Reproducible local reference-market artifacts
 data/reference_market.csv.gz
 data/pipeline_reference.csv.gz
+data/neon_market.csv.gz
+data/.neon_market.csv.gz.lock
 data/.pipeline_reference.csv.gz.lock
 data/reference_market_audit.json
 data/market_history.csv.gz
