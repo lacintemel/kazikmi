@@ -13,6 +13,14 @@ type Configuration = {
   count: number
 }
 type Detail = {
+  index_estimate?: {
+    segment: string
+    base_price: number
+    base_period: string
+    sample_count: number
+    estimated_price: number
+    target_period: string
+  } | null
   configurations: Configuration[]
   days: Point[]
   cities: Point[]
@@ -29,6 +37,7 @@ export function Insights({ item }: { item: Quote }) {
   )
   const d = result.data
   if (!d) return <Notice {...result} />
+  const estimate = d.index_estimate
   const days = d.days.filter(
     (p) => d.latest && Date.parse(d.latest) - Date.parse(p.label) < span * 86400000,
   )
@@ -36,6 +45,21 @@ export function Insights({ item }: { item: Quote }) {
   const [cheapest] = d.cities
   return (
     <>
+      {estimate && (
+        <View style={[s.card, { backgroundColor: '#eef6f1' }]}>
+          <Text style={s.eyebrow}>KAZIK MI? · {estimate.segment} SEGMENTİ</Text>
+          <Text style={s.h2}>Endeks tahmini · {estimate.target_period.slice(0, 7)}</Text>
+          <Text style={[s.title, { color: c.green }]}>{money(estimate.estimated_price)}</Text>
+          <Pair
+            label={estimate.base_period.slice(0, 7) + ' · ' + number(estimate.sample_count) + ' ilan'}
+            value={money(estimate.base_price)}
+          />
+          <Text style={s.hint}>
+            Bu model yılının aylık ilan medyanına segment değişimleri uygulandı. Radar filtreleri ve
+            aracın kondisyonu hesaba katılmadı. Bu tahmin fiyat alarmını tetiklemez.
+          </Text>
+        </View>
+      )}
       {!!d.configurations?.length && (
         <View style={s.card}>
           <Text style={s.h2}>Motor ve paketler</Text>

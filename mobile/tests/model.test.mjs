@@ -163,16 +163,28 @@ test('Arama özetinde ek bütçe bir kez sayılır ve sıfır km korunur', () =>
     '1.600.000 TL · Şehir içi · En çok 0 km · Otomatik · Bütçeye yakın',
   )
 })
-const clio = { symbol: 'RNO.CLIO', brand: 'Renault', model: 'Clio', current_price: 1500000 }
+const clio = {
+  last_observed: '2026-12-01',
+  cohort_count: 5,
+  symbol: 'RNO.CLIO',
+  brand: 'Renault',
+  model: 'Clio',
+  current_price: 1500000,
+}
 const alert = { symbol: clio.symbol, limit: 1500000, above: false, triggered: false }
 test('Alarm eşik geçişinde tek kez oluşur ve geri dönüşten sonra yeniden kurulabilir', () => {
-  const first = checkTargets([alert], [clio], [clio], '1')
+  const first = checkTargets([alert], [clio], [clio], '2026-12-01T13:00:00Z')
   assert.equal(first.events.length, 1)
   assert.equal(first.events[0].read, false)
-  assert.equal(checkTargets(first.updated, [clio], [clio], '2').changed, false)
-  const reset = checkTargets(first.updated, [clio], [{ ...clio, current_price: 1600000 }], '3')
+  assert.equal(checkTargets(first.updated, [clio], [clio], '2026-12-02T13:00:00Z').changed, false)
+  const reset = checkTargets(
+    first.updated,
+    [clio],
+    [{ ...clio, current_price: 1600000 }],
+    '2026-12-03T13:00:00Z',
+  )
   assert.equal(reset.events.length, 0)
-  assert.equal(checkTargets(reset.updated, [clio], [clio], '4').events.length, 1)
+  assert.equal(checkTargets(reset.updated, [clio], [clio], '2026-12-04T13:00:00Z').events.length, 1)
 })
 test('Seri veya marka farklıysa ya da fiyat eksikse alarmın durumu korunur', () => {
   for (const quotes of [
@@ -182,7 +194,7 @@ test('Seri veya marka farklıysa ya da fiyat eksikse alarmın durumu korunur', (
     [{ ...clio, current_price: 0 }],
   ]) {
     for (const triggered of [true, false]) {
-      const result = checkTargets([{ ...alert, triggered }], [clio], quotes, '1')
+      const result = checkTargets([{ ...alert, triggered }], [clio], quotes, '2026-12-01T13:00:00Z')
       assert.equal(result.changed, false)
       assert.equal(result.missing, 1)
       assert.equal(result.events.length, 0)
@@ -200,4 +212,12 @@ test('Özet risk uyarılarını içerir, kayıt kimliğini ve formu dışarıda 
   assert.match(text, /Uyarı/)
   assert.match(text, /1\.200\.000 TL/)
   assert.doesNotMatch(text, /private|İstanbul/)
+})
+
+test('Tarihsel, tarihsiz ve yetersiz emsaller alarm tetiklemez', () => {
+  for (const patch of [{ last_observed: '2026-08-09' }, { last_observed: null }, { cohort_count: 2 }]) {
+    const result = checkTargets([alert], [clio], [{ ...clio, ...patch }], '2026-12-18T09:00:00Z')
+    assert.equal(result.missing, 1)
+    assert.equal(result.events.length, 0)
+  }
 })

@@ -183,6 +183,7 @@ type Alternative = {
 }
 export type Quote = {
   fromRadar?: boolean
+  last_observed?: string | null
   symbol: string
   brand: string
   model: string | null
@@ -365,13 +366,30 @@ export function sameVehicle(a: Quote, b: Quote) {
     normalize(a.model || '') === normalize(b.model || '')
   )
 }
+export function observationAge(day?: string | null, now = Date.now()) {
+  if (!day) return null
+  const delta = Math.floor((now - Date.parse(day.slice(0, 10) + 'T00:00:00+03:00')) / 86400000)
+  return Number.isFinite(delta) && delta >= 0 ? delta : null
+}
+
+export function observationLabel(q: Quote) {
+  const age = observationAge(q.last_observed)
+  if (age == null) return 'Gözlem tarihi yok'
+  return (
+    (age > 60 ? 'Tarihsel fiyat' : age > 30 ? 'Eski veri' : 'Son gözlem') +
+    ' · ' +
+    dateLabel(q.last_observed)
+  )
+}
+
 export function checkTargets(rules: AlertRule[], watch: Quote[], quotes: Quote[], checkedAt: string) {
   const events: PriceEvent[] = []
   let missing = 0
   const updated = rules.map((rule) => {
     const saved = watch.find((item) => item.symbol === rule.symbol)
     const q = saved && quotes.find((item) => sameVehicle(item, saved))
-    if (!q || !(q.current_price > 0)) {
+    const age = observationAge(q?.last_observed, Date.parse(checkedAt))
+    if (!q || !(q.current_price > 0) || q.cohort_count < 3 || age == null || age > 60) {
       missing++
       return rule
     }

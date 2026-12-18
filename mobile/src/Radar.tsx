@@ -24,6 +24,7 @@ import {
   categories,
   Category,
   deltaLabel,
+  observationLabel,
   Discovery,
   Filters,
   initialFilters,
@@ -284,6 +285,8 @@ function ResultCard({
         style={{ gap: 11 }}
       >
         <Text style={u.label}>
+          {observationLabel(q)}
+          {'\n'}
           {[q.reference_year, number(q.reference_km) + ' km', match.fuel_type, match.transmission]
             .filter((v) => v !== 'Belirtilmemiş')
             .join('  ·  ')}

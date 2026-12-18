@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Text, View, Pressable } from 'react-native'
 import { ArrowUpRight, ChartNoAxesCombined, Radar, CarFront } from 'lucide-react-native'
 import { useResource } from './api'
-import { dateLabel, money, number, Overview, Quote, Report, Owned } from './model'
+import { observationLabel, dateLabel, money, number, Overview, Quote, Report, Owned } from './model'
 import { c, s, Notice } from './ui'
 import { styles as u, PriceSheet, WatchProps, titleOf, ember } from './Prices'
 import { Photo } from './Photo'
@@ -107,7 +107,7 @@ export function Home({
             ))}
           </View>
           <Text style={s.hint}>
-            {data.data_source === 'neon' ? 'Neon · ' : ''}Son ilan gözlemi ·{' '}
+            {data.data_source === 'neon' ? 'Neon · ' : ''}Katalogda son gözlem ·{' '}
             {dateLabel(data.last_observed)}
           </Text>
           {data.records_with_series != null && (
@@ -124,6 +124,7 @@ export function Home({
               <View style={s.grow}>
                 <Text style={s.bold}>{titleOf(q)}</Text>
                 <Text style={u.label}>{number(q.listing_count)} ilan</Text>
+                <Text style={u.label}>{observationLabel(q)}</Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 3 }}>
                 <Text style={[u.price, { fontSize: 14 }]}>{money(q.current_price)}</Text>

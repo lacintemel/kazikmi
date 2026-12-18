@@ -8,7 +8,7 @@ import {
   ChevronRight,
   Rows3,
 } from 'lucide-react-native'
-import { deltaLabel, Match, money, number, percent, Quote } from './model'
+import { observationLabel, deltaLabel, Match, money, number, percent, Quote } from './model'
 import { Button, c, Pair, s, Sheet } from './ui'
 import { Badge } from './VehicleArt'
 import { Photo, PhotoHeader } from './Photo'
@@ -136,6 +136,7 @@ export function PriceRow({
         </Pressable>
         <Mark item={item} {...watch} />
       </View>
+      <Text style={s.hint}>{observationLabel(item)}</Text>
       {!!detail && <Text style={s.hint}>{detail}</Text>}
     </View>
   )
@@ -216,6 +217,7 @@ export function PriceSheet({
             <Change value={item.change_pct} />
             <Mark item={item} {...watch} />
           </View>
+          <Text style={s.hint}>{observationLabel(item)}</Text>
           {match && (
             <View style={[styles.panel, { backgroundColor: '#f1f2ed' }]}>
               <View style={s.row}>

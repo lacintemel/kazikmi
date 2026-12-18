@@ -231,7 +231,8 @@ export function PriceAlert({
             </View>
             <Text style={s.hint}>
               Filtresiz model medyanı uygulama açıldığında ve açıkken 5 dakikada bir kontrol edilir.
-              Uyarılar uygulama içinde görünür.
+              Üçten az ilan varsa veya son gözlem 60 günü aştıysa alarm bekler. Uyarılar uygulama içinde
+              görünür.
             </Text>
             {valid ? (
               <Button
