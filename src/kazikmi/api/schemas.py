@@ -161,10 +161,17 @@ class MarketInstrumentResponse(BaseModel):
     brand: str
     model: str | None = None
     current_price: int
-    previous_price: int
-    change_amount: int
-    change_pct: float
-    direction: Literal["up", "down", "flat"]
+    previous_price: int | None
+    comparison_price: int | None
+    paired_count: int
+    baseline_period: str | None
+    comparison_period: str | None
+    previous_count: int
+    comparison_count: int
+    change_amount: int | None
+    change_pct: float | None
+    direction: Literal["up", "down", "flat", "unknown"]
+    listing_count: int
     sample_count: int
     cohort_count: int
     reference_year: int
@@ -186,13 +193,22 @@ class MarketOverviewResponse(BaseModel):
     top_brands: list[MarketBrandGroupResponse] = Field(default_factory=list)
     reference_period: str
     baseline_period: str
+    data_source: str
     change_basis: str
     popularity_basis: str
     popularity_source_name: str
     popularity_source_url: str
+    listing_records: int
     total_records: int
     total_brands: int
     total_models: int
+    total_series: int
+    total_variants: int
+    records_with_series: int
+    last_observed: str | None
+    gainers: list[MarketInstrumentResponse]
+    losers: list[MarketInstrumentResponse]
+    most_listed: list[MarketInstrumentResponse]
 
 
 class MarketSearchResponse(BaseModel):
@@ -220,6 +236,8 @@ class MarketDiscoveryOptionResponse(BaseModel):
     fuel_type: str
     transmission: str
     body_type: str
+    engine_hp: int | None
+    engine_cc: int | None
     score: float
     reason: str
 
@@ -246,7 +264,7 @@ class MarketHistoryPointResponse(BaseModel):
     period: str
     price: int
     change_pct: float | None = None
-    source: Literal["paired_reference", "snapshot"]
+    source: Literal["paired_reference", "snapshot", "neon"]
 
 
 class MarketHistoryResponse(BaseModel):

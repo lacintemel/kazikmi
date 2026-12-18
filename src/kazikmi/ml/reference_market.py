@@ -13,7 +13,9 @@ import pandas as pd
 from rapidfuzz import fuzz, process
 from sklearn.linear_model import HuberRegressor
 
+from kazikmi.config import NEON_MARKET_FILE
 from kazikmi.ml.vehicle_catalog import (
+    UNSPECIFIED_VARIANT,
     normalize_vehicle_catalog_entry,
     normalize_vehicle_brand,
     normalize_vehicle_series_query,
@@ -121,6 +123,24 @@ def _file_signature(path: Path) -> tuple[int, int] | None:
     return stat.st_mtime_ns, stat.st_size
 
 
+def _display_brand(value):
+    if isinstance(value, str) and value.isupper() and value not in {
+        "BMW", "MG", "BYD", "DS", "MINI", "GMC", "KIA", "TOGG", "DODGE RAM"
+    }:
+        return value.replace("İ", "I").title()
+    return value
+
+
+def _display_series(value):
+    if not isinstance(value, str) or not value.isupper():
+        return value
+    if value.endswith((" SERİSİ", " SERISI")):
+        return value.rsplit(" ", 1)[0] + " Serisi"
+    if len(value) >= 4 and value.isalpha():
+        return value.replace("İ", "I").title()
+    return value
+
+
 def pipeline_reference_path(path: Path) -> Path:
     """Return the pipeline artifact colocated with the imported reference file."""
     return path.with_name("pipeline_reference.csv.gz")
@@ -133,9 +153,13 @@ def reference_market_version(
     path = Path(path_text)
     primary_signature = _file_signature(path)
     if primary_signature is None:
+        if path.name == NEON_MARKET_FILE:
+            raise ReferenceMarketUnavailableError("Neon ilanları henüz yüklenmedi. Tekrar deneyin.")
         raise ReferenceMarketUnavailableError(
             "Çevrimdışı referans veri hazır değil. Önce içe aktarma komutunu çalıştırın."
         )
+    if path.name == NEON_MARKET_FILE:
+        return primary_signature, None
     return primary_signature, _file_signature(pipeline_reference_path(path))
 
 
@@ -146,7 +170,16 @@ def _load_reference_market_cached(
     sidecar_signature: tuple[int, int] | None,
 ) -> pd.DataFrame:
     path = Path(path_text)
-    frame = pd.read_csv(path, compression="infer", low_memory=False)
+    neon = path.name == NEON_MARKET_FILE
+    frame = pd.read_csv(path, compression="infer", low_memory=False,
+                        dtype={"variant": "str", "series": "str", "package": "str"} if neon else None)
+    if neon:
+        if "data_origin" not in frame or not frame["data_origin"].fillna("").eq("neon").all():
+            raise ReferenceMarketUnavailableError("Neon verisi doğrulanamadı.")
+        frame["brand"] = frame["brand"].map(_display_brand)
+        frame["series"] = frame["series"].map(_display_series)
+        frame["variant"] = frame["variant"].fillna(UNSPECIFIED_VARIANT).str.replace(r"^(\d{3})I$", r"\1i", regex=True)
+        frame["package"] = frame["package"].replace({"SPORT LINE": "Sport Line"})
     if "data_origin" not in frame.columns:
         frame["data_origin"] = "imported_reference"
     else:
@@ -165,37 +198,53 @@ def _load_reference_market_cached(
         raise ReferenceMarketUnavailableError("Referans veri en az üç kayıt içermelidir.")
 
     frame["brand"] = frame["brand"].map(normalize_vehicle_brand)
-    explicit_variants = (
-        frame["variant"] if "variant" in frame.columns else [None] * len(frame)
-    )
-    catalog_entries = [
-        normalize_vehicle_catalog_entry(
-            brand,
-            series,
-            package,
-            variant=variant,
+    if neon:
+        frame["_variant"] = frame["variant"]
+        frame["_trim"] = frame["package"]
+    else:
+        explicit_variants = (
+            frame["variant"] if "variant" in frame.columns else [None] * len(frame)
         )
-        for brand, series, package, variant in zip(
-            frame["brand"],
-            frame["series"],
-            frame["package"],
-            explicit_variants,
-            strict=True,
-        )
-    ]
-    valid_catalog_rows = [entry is not None for entry in catalog_entries]
-    frame = frame.loc[valid_catalog_rows].copy()
-    catalog_entries = [entry for entry in catalog_entries if entry is not None]
-    frame["series"] = [entry.series for entry in catalog_entries]
-    frame["_variant"] = [entry.variant for entry in catalog_entries]
-    frame["_trim"] = [entry.package for entry in catalog_entries]
+        catalog_entries = [
+            normalize_vehicle_catalog_entry(
+                brand,
+                series,
+                package,
+                variant=variant,
+            )
+            for brand, series, package, variant in zip(
+                frame["brand"],
+                frame["series"],
+                frame["package"],
+                explicit_variants,
+                strict=True,
+            )
+        ]
+        valid_catalog_rows = [entry is not None for entry in catalog_entries]
+        frame = frame.loc[valid_catalog_rows].copy()
+        valid_entries = [entry for entry in catalog_entries if entry is not None]
+        frame["series"] = [entry.series for entry in valid_entries]
+        frame["_variant"] = [entry.variant for entry in valid_entries]
+        frame["_trim"] = [entry.package for entry in valid_entries]
     for column in ["brand", "series", "package", "fuel_type", "transmission"]:
         frame[f"_{column}_norm"] = frame[column].map(normalize_name)
+    # Merge "DS 3" and "DS3" (also i 20 and i20) within the same brand.
+    compact = frame["_series_norm"].str.replace(" ", "", regex=False)
+    frame["_series_norm"] = frame.groupby([frame["_brand_norm"], compact], sort=False)["_series_norm"].transform("first")
+    # Prefer the catalog spelling when sources use different capitalization.
+    for label, keys in (("brand", ["_brand_norm"]), ("series", ["_brand_norm", "_series_norm"])):
+        frame[label] = frame.groupby(keys, sort=False)[label].transform("first")
     frame["_variant_norm"] = frame["_variant"].map(normalize_name)
     frame["_trim_norm"] = frame["_trim"].map(normalize_name)
     for column in ["reference_id", "year", "km", "damage_level", "price"]:
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
-    frame = frame.dropna(subset=["reference_id", "brand", "series", "year", "km", "price"])
+    frame = frame.dropna(subset=["reference_id", "brand", "year", "km", "price"])
+    if not neon:
+        frame = frame.dropna(subset=["series"])
+    if "series_unknown" in frame:
+        unknown = frame["series_unknown"].eq(True) | frame["series"].str.match(r"^\d[.,]\d(?: |$)")
+        # These rows count toward brand medians only, never model estimates.
+        frame.loc[unknown, ["series", "_series_norm"]] = pd.NA
     return frame
 
 
@@ -251,10 +300,15 @@ def get_reference_options(
     series: str | None = None,
     variant: str | None = None,
     package: str | None = None,
+    year: int | None = None,
+    fuel_type: str | None = None,
     minimum_group_size: int = 3,
 ) -> ReferenceOptions:
     """Return dependent combobox values and reject non-catalog selections."""
     frame = load_reference_market(str(path.resolve()))
+    # Catalog availability and minimum sample size for valuation are separate.
+    if path.name == NEON_MARKET_FILE:
+        minimum_group_size = 1
     brands = _eligible_labels(frame["brand"], minimum=minimum_group_size)
     if brand is None:
         return ReferenceOptions(
@@ -290,7 +344,7 @@ def get_reference_options(
             selected_brand=selected_brand,
         )
 
-    series_query = normalize_vehicle_series_query(selected_brand, series) or series
+    series_query = series if path.name == NEON_MARKET_FILE else normalize_vehicle_series_query(selected_brand, series) or series
     selected_series = _exact_label(series_query, list(series_options))
     if selected_series is None:
         suggestions = ", ".join(_closest_labels(series, list(series_options)))
@@ -334,35 +388,20 @@ def get_reference_options(
             scoped[package_norm_column].eq(normalize_name(selected_package))
         ]
 
-    # API clients predating the four-level catalog may still analyze at series
-    # level. The web UI requires a variant, while this keeps that contract valid.
-    selection_complete = True
-
+    years = tuple(sorted(scoped["year"].dropna().astype(int).unique().tolist(), reverse=True))
+    if year is not None:
+        scoped = scoped.loc[scoped["year"].eq(year)]
+    fuels = _eligible_labels(scoped["fuel_type"], minimum=minimum_group_size)
+    if fuel_type:
+        scoped = scoped.loc[scoped["_fuel_type_norm"].eq(normalize_name(fuel_type))]
     return ReferenceOptions(
         brands=brands,
         series=series_options,
         variants=variant_options,
         packages=package_options,
-        years=(
-            tuple(
-                sorted(
-                    scoped["year"].dropna().astype(int).unique().tolist(),
-                    reverse=True,
-                )
-            )
-            if selection_complete
-            else ()
-        ),
-        fuel_types=(
-            _eligible_labels(scoped["fuel_type"], minimum=minimum_group_size)
-            if selection_complete
-            else ()
-        ),
-        transmissions=(
-            _eligible_labels(scoped["transmission"], minimum=minimum_group_size)
-            if selection_complete
-            else ()
-        ),
+        years=years,
+        fuel_types=fuels,
+        transmissions=_eligible_labels(scoped["transmission"], minimum=minimum_group_size),
         selected_brand=selected_brand,
         selected_series=selected_series,
         selected_variant=selected_variant,
@@ -383,6 +422,8 @@ def validate_reference_vehicle(
         series=target.series,
         variant=target.variant,
         package=target.package,
+        year=target.year if path.name == NEON_MARKET_FILE else None,
+        fuel_type=target.fuel_type if path.name == NEON_MARKET_FILE else None,
         minimum_group_size=minimum_group_size,
     )
     if target.year not in options.years:
@@ -426,7 +467,7 @@ def validate_reference_vehicle(
 
     selected_variant = options.selected_variant
     selected_package = options.selected_package
-    if target.package and not target.variant and selected_package:
+    if path.name != NEON_MARKET_FILE and target.package and not target.variant and selected_package:
         legacy_levels = split_vehicle_package(selected_package)
         selected_variant = legacy_levels.variant
         selected_package = legacy_levels.package
@@ -521,7 +562,8 @@ def find_reference_peers(
     )
     frame = load_reference_market(str(path.resolve()))
 
-    brand_options = list(_eligible_labels(frame["brand"], minimum=min_peers))
+    option_minimum = 1 if path.name == NEON_MARKET_FILE else min_peers
+    brand_options = list(_eligible_labels(frame["brand"], minimum=option_minimum))
     matched_brand = _exact_label(target.brand, brand_options)
     if matched_brand is None:
         suffix = ", ".join(_closest_labels(target.brand, brand_options, limit=3))
@@ -531,7 +573,7 @@ def find_reference_peers(
         )
     candidates = frame.loc[frame["_brand_norm"].eq(normalize_name(matched_brand))].copy()
 
-    catalog_minimum = 1 if normalize_name(matched_brand) == "maserati" else min_peers
+    catalog_minimum = 1 if normalize_name(matched_brand) == "maserati" else option_minimum
     series_options = list(_eligible_labels(candidates["series"], minimum=catalog_minimum))
     matched_series = _exact_label(target.series, series_options)
     if matched_series is None:
@@ -595,7 +637,7 @@ def find_reference_peers(
         )
 
     if target.fuel_type:
-        fuel_options = list(_eligible_labels(candidates["fuel_type"], minimum=min_peers))
+        fuel_options = list(_eligible_labels(candidates["fuel_type"], minimum=option_minimum))
         matched_fuel = _exact_label(target.fuel_type, fuel_options)
         if matched_fuel is None:
             options = ", ".join(fuel_options)
@@ -610,7 +652,7 @@ def find_reference_peers(
 
     if target.transmission:
         transmission_options = list(
-            _eligible_labels(candidates["transmission"], minimum=min_peers)
+            _eligible_labels(candidates["transmission"], minimum=option_minimum)
         )
         matched_transmission = _exact_label(target.transmission, transmission_options)
         if matched_transmission is None:
@@ -694,6 +736,8 @@ def find_reference_peers(
     peers: list[ReferencePeer] = []
     for _, row in selected.iterrows():
         title_parts = [str(row["brand"]), str(row["series"])]
+        if path.name == NEON_MARKET_FILE and row["_variant"] != UNSPECIFIED_VARIANT:
+            title_parts.append(str(row["_variant"]))
         if pd.notna(row["package"]) and str(row["package"]).strip():
             title_parts.append(str(row["package"]))
         peers.append(

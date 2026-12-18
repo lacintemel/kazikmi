@@ -454,7 +454,12 @@ async def analyze_offline_reference(
         if match.km_adjustment_pct_per_10k < 0
         else "Bu araç grubunda güvenilir kilometre eğrisi oluşmadı; yalnızca en yakın kilometreli emsaller kullanıldı"
     )
-    if match.data_origins == ("data_pipeline",):
+    if match.data_origins == ("neon",):
+        source_explanation = (
+            f"Referans dönemi {match.reference_period}. Yalnızca Neon’daki ilan fiyatları kullanıldı. "
+            "Gerçekleşmiş satış fiyatları farklı olabilir."
+        )
+    elif match.data_origins == ("data_pipeline",):
         source_explanation = (
             f"Referans dönemi {match.reference_period}; fiyatlar pipeline'da gözlenmiş "
             "ilan fiyatlarıdır, gerçekleşmiş satış fiyatı değildir"
@@ -473,7 +478,7 @@ async def analyze_offline_reference(
         manual_request,
         analysis_key=analysis_key,
         method="offline_reference_median",
-        seller_type="Çevrimdışı referans veri",
+        seller_type="Neon ilanları" if settings.neon_only else "Çevrimdışı referans veri",
         confidence_cap=round(confidence_cap, 2),
         display_comparables=display_comparables,
         market_recommendations=_market_recommendations(target),
@@ -495,6 +500,8 @@ async def reference_options(
     series: str | None = Query(default=None, max_length=100),
     variant: str | None = Query(default=None, max_length=150),
     package: str | None = Query(default=None, max_length=200),
+    year: int | None = Query(default=None, ge=1950, le=2100),
+    fuel_type: str | None = Query(default=None, max_length=50),
 ) -> ReferenceOptionsResponse:
     """Return catalog values for dependent writable selection controls."""
     settings = get_settings().reference_data
@@ -513,6 +520,8 @@ async def reference_options(
             series=series,
             variant=variant,
             package=package,
+            year=year,
+            fuel_type=fuel_type,
             minimum_group_size=settings.min_peers,
         )
     except ReferenceMarketUnavailableError as exc:

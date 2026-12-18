@@ -37,6 +37,7 @@ from kazikmi.ml.market_watch import (
     find_market_instruments,
     market_filter_options,
     market_instrument_history,
+    market_insights,
     rank_market_snapshot,
     search_market_snapshot,
 )
@@ -87,33 +88,47 @@ def _group_payload(groups) -> list[dict]:
 
 
 @router.get("/market/overview", response_model=MarketOverviewResponse)
-async def market_overview() -> MarketOverviewResponse:
+def market_overview() -> MarketOverviewResponse:
     """Return popular brands and their top three locally represented models."""
     snapshot = _market_snapshot()
+    models = [q for q in snapshot.searchable if q.model]
+    changing = sorted((q for q in models if q.change_pct is not None), key=lambda q: q.change_pct)
     return MarketOverviewResponse.model_validate(
         {
             "top_brands": _group_payload(snapshot.brands),
             "reference_period": snapshot.reference_period,
             "baseline_period": snapshot.baseline_period,
+            "data_source": "neon" if snapshot.neon else "reference",
             "change_basis": (
+                "Son iki gözlem ayının ilan medyanları karşılaştırılır. Her ayda en az üç ilan gerekir. "
+                "İlanlar farklı olabilir ve son ay henüz tamamlanmamış olabilir."
+            ) if snapshot.neon else (
                 "Aynı araç kayıtlarının 2025 fiyatı ile 2026-06 tahmini fiyatı "
                 "arasındaki medyan değişim"
             ),
-            "popularity_basis": (
+            "popularity_basis": "Neon ilan sayısına göre ilk 10 marka" if snapshot.neon else (
                 "Yeterli gerçek kullanım oluşana kadar 2025 Türkiye ikinci el ilan "
                 "yoğunluğu; ardından son 30 günlük seçimler"
             ),
-            "popularity_source_name": POPULARITY_SOURCE_NAME,
-            "popularity_source_url": POPULARITY_SOURCE_URL,
+            "popularity_source_name": "Neon" if snapshot.neon else POPULARITY_SOURCE_NAME,
+            "popularity_source_url": "" if snapshot.neon else POPULARITY_SOURCE_URL,
+            "listing_records": snapshot.listing_records,
             "total_records": snapshot.total_records,
+            "last_observed": snapshot.last_observed,
+            "most_listed": [asdict(q) for q in sorted(models, key=lambda q: -q.listing_count)[:5] if q.listing_count],
+            "losers": [asdict(q) for q in changing if q.change_pct < 0][:5],
+            "gainers": [asdict(q) for q in reversed(changing) if q.change_pct > 0][:5],
             "total_brands": snapshot.total_brands,
             "total_models": snapshot.total_models,
+            "total_series": snapshot.total_models,
+            "total_variants": snapshot.total_variants,
+            "records_with_series": snapshot.records_with_series,
         }
     )
 
 
 @router.get("/market/search", response_model=MarketSearchResponse)
-async def market_search(
+def market_search(
     q: str = Query(min_length=1, max_length=100),
     limit: int = Query(default=12, ge=1, le=30),
 ) -> MarketSearchResponse:
@@ -130,7 +145,7 @@ async def market_search(
 
 
 @router.get("/market/filters", response_model=MarketFilterOptionsResponse)
-async def market_filters() -> MarketFilterOptionsResponse:
+def market_filters() -> MarketFilterOptionsResponse:
     """Expose artifact-backed options for the budget finder."""
     settings = get_settings().reference_data
     try:
@@ -141,13 +156,14 @@ async def market_filters() -> MarketFilterOptionsResponse:
 
 
 @router.get("/market/discover", response_model=MarketDiscoveryResponse)
-async def market_discover(
+def market_discover(
     budget: int = Query(ge=100_000, le=100_000_000),
     min_year: int | None = Query(default=None, ge=1950, le=2100),
     max_km: int | None = Query(default=None, ge=0, le=2_000_000),
     fuel_type: str | None = Query(default=None, max_length=40),
     transmission: str | None = Query(default=None, max_length=40),
     body_type: str | None = Query(default=None, max_length=40),
+    profile: str = Query(default="", pattern="^(family|first|city|sport|)$"),
 ) -> MarketDiscoveryResponse:
     """Find cheaper, close-budget and modest-stretch model alternatives."""
     settings = get_settings().reference_data
@@ -161,6 +177,7 @@ async def market_discover(
             fuel_type=fuel_type,
             transmission=transmission,
             body_type=body_type,
+            profile=profile,
         )
     except ReferenceMarketUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -184,7 +201,7 @@ async def market_discover(
 
 
 @router.get("/market/quotes", response_model=MarketQuotesResponse)
-async def market_quotes(
+def market_quotes(
     symbols: str = Query(min_length=1, max_length=500),
 ) -> MarketQuotesResponse:
     """Refresh up to 30 browser-local watch-list records."""
@@ -197,8 +214,20 @@ async def market_quotes(
     )
 
 
+@router.get("/market/insights")
+def market_detail(
+    symbol: str = Query(min_length=1, max_length=100),
+    year: int | None = Query(default=None, ge=1970, le=2100),
+) -> dict:
+    snapshot = _market_snapshot()
+    matches = find_market_instruments(snapshot, [symbol])
+    if len(matches) != 1:
+        raise HTTPException(status_code=404, detail="Model bulunamadı")
+    return market_insights(str(get_settings().reference_data.path.resolve()), matches[0], year)
+
+
 @router.get("/market/history", response_model=MarketHistoryResponse)
-async def market_history(
+def market_history(
     brand: str = Query(min_length=1, max_length=100),
     model: str | None = Query(default=None, max_length=100),
 ) -> MarketHistoryResponse:
@@ -208,6 +237,7 @@ async def market_history(
             _market_snapshot(),
             brand=brand,
             model=model,
+            reference_path=str(get_settings().reference_data.path.resolve()),
             history_path_text=str(
                 get_settings().reference_data.market_history_path.resolve()
             ),
@@ -265,6 +295,8 @@ async def market_event(
         await session.flush()
     except SQLAlchemyError:
         await session.rollback()
+        if get_settings().reference_data.neon_only:
+            return MarketEventResponse(accepted=False)
         try:
             _local_activity_store().record(
                 visitor_id=visitor_id,
@@ -327,6 +359,11 @@ async def market_popularity(session: SessionDep) -> MarketPopularityResponse:
                 )
     except SQLAlchemyError:
         await session.rollback()
+        if get_settings().reference_data.neon_only:
+            return MarketPopularityResponse(
+                mode="reference", event_count=0, window_days=POPULARITY_WINDOW_DAYS,
+                minimum_events=POPULARITY_MINIMUM_EVENTS, basis="İlan sayısına göre sıralama"
+            )
         local = _local_activity_store().popularity_since(
             since.replace(tzinfo=UTC)
         )
