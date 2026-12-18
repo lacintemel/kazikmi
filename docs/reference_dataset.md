@@ -1,5 +1,8 @@
 # 2026 Çevrimdışı Referans Veri Raporu
 
+> Bu belge eski CSV denemesini anlatır. Güncel uygulama Neon ilanlarını
+> kullanır. Denemenin sıkıştırılmış veri çıktıları dağıtıma dahil edilmez.
+
 ## Sonuç
 
 Sağlanan CSV'deki 50.590 satır denetlendi; sentetik ağır hasar etiketi verilen
