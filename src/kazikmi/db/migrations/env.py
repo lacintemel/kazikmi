@@ -13,6 +13,7 @@ from sqlalchemy import engine_from_config, pool
 # Import all models so Alembic can detect them
 from kazikmi.config import get_settings
 from kazikmi.models import Base
+from kazikmi.models import indices  # noqa: F401
 from kazikmi.models.listing import Listing, ListingFeatures  # noqa: F401
 from kazikmi.models.operations import (  # noqa: F401
     AnalysisEvent,
