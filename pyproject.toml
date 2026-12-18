@@ -10,6 +10,7 @@ requires-python = ">=3.12,<3.13"
 
 dependencies = [
     "fastapi>=0.110",
+    "uvicorn>=0.27",
     "pydantic>=2.5",
     "pydantic-settings>=2.1",
     "python-dotenv>=1.0",
@@ -24,6 +25,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+worker = ["celery>=5.3", "catboost>=1.2", "beautifulsoup4", "lxml"]
 dev = [
     "pytest>=8.0",
     "httpx",
@@ -44,5 +46,5 @@ entrypoint = "src.kazikmi.api.app:app"
 
 # Keep checking our code when optional third-party packages lack type information.
 [[tool.mypy.overrides]]
-module = ["pandas.*", "sklearn.*", "catboost.*", "celery.*", "shap.*", "nodriver.*"]
+module = ["pandas.*", "sklearn.*", "catboost.*", "celery.*", "shap.*"]
 ignore_missing_imports = true

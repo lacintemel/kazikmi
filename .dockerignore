@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.mypy_cache
+mobile
+exports
+data/*
+!data/brand_aliases.json
+!data/segment_mapping.json
+!data/index_segments.csv
