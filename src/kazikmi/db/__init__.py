@@ -7,6 +7,7 @@ Connection pool is configured via Settings to handle concurrent workers.
 
 from collections.abc import AsyncGenerator
 
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -32,7 +33,7 @@ def get_engine() -> AsyncEngine:
     if _engine is None:
         settings = get_settings()
         # Convert sync URL to async: postgresql+psycopg → postgresql+psycopg_async
-        async_url = settings.database.url.replace(
+        async_url = settings.application_database_url.replace(
             "postgresql+psycopg://",
             "postgresql+psycopg_async://",
         )
@@ -44,6 +45,11 @@ def get_engine() -> AsyncEngine:
             pool_recycle=3600,   # Recycle connections after 1 hour
             echo=settings.database.echo,
         )
+        if settings.database.isolated_schema:
+            # Transaction-local settings work with both direct and pooled connections.
+            @event.listens_for(_engine.sync_engine, "begin")
+            def select_app_schema(connection):
+                connection.exec_driver_sql("SET LOCAL search_path TO kazikmi_app")
     return _engine
 
 
