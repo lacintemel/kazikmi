@@ -285,7 +285,9 @@ def valuate_manual_comparables(
     if target.heavy_damage:
         explanation.append("Araçta ağır hasar kaydı olduğu beyan edildi")
     if target.tramer_record:
-        if target.tramer_amount is not None:
+        if target.heavy_damage:
+            explanation.append("Ağır hasar düzeltmesi nedeniyle Tramer tutarı ikinci kez düşülmedi")
+        elif target.tramer_amount is not None:
             explanation.append(
                 f"Tramer kaydı ({target.tramer_amount:,} TL) fiyat değerlendirmesine yansıtıldı"
             )
@@ -295,7 +297,7 @@ def valuate_manual_comparables(
             )
     if rejected_indexes:
         explanation.append(
-            "Belirgin fiyat aykırıları hesaplamadan çıkarıldı"
+            f"{len(rejected_indexes)} belirgin fiyat aykırısı hesaplamadan çıkarıldı"
         )
     if len(accepted) < 5:
         explanation.append("Daha güvenilir sonuç için en az 5 benzer emsal ekleyin")
@@ -304,7 +306,6 @@ def valuate_manual_comparables(
     risk_level: RiskLevel = "normal"
     if verdict == "suspicious_low":
         risk_level = "high"
-        difference_pct = abs(deviation_pct)
         risk_flags.extend(
             [
                 "İlan fiyatı adil değerin belirgin şekilde altında; bu fark normal pazarlık sınırını aşıyor.",

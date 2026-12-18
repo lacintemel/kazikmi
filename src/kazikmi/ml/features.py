@@ -291,7 +291,8 @@ class FeatureEngine:
         """Compute fractional vehicle age."""
         if year is None:
             return 0.0
-        return CURRENT_YEAR - year + (CURRENT_MONTH / 12.0)
+        # Use mid-month so December remains within the model year.
+        return CURRENT_YEAR - year + (CURRENT_MONTH - 0.5) / 12.0
 
     @staticmethod
     def _compute_km_per_year(km: int | None, vehicle_age: float) -> float | None:
