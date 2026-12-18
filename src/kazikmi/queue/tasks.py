@@ -265,7 +265,6 @@ def clean_staged_listings(self, batch_size: int = 2000):
 def sync_external_pipeline_reference(self):
     """Refresh the separate reference sidecar from external PostgreSQL."""
     from kazikmi.config import get_settings
-    from kazikmi.ml.reference_market import pipeline_reference_path
     from kazikmi.processing.external_pipeline import import_pipeline_database
 
     settings = get_settings()
@@ -278,7 +277,7 @@ def sync_external_pipeline_reference(self):
     try:
         return import_pipeline_database(
             pipeline_settings.connection_kwargs(),
-            pipeline_reference_path(settings.reference_data.path),
+            settings.reference_data.external_output,
         )
     except Exception as exc:
         logger.error("task.pipeline_reference_sync.failed", error=str(exc))

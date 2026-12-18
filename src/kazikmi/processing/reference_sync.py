@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kazikmi.models.listing import Listing
 from kazikmi.ml.vehicle_catalog import (
+    BMW_PACKAGE_ONLY_SERIES,
     normalize_vehicle_brand,
     normalize_vehicle_catalog_entry,
 )
@@ -46,6 +47,9 @@ PIPELINE_REFERENCE_COLUMNS = [
     "match_level",
     "reference_period",
     "data_origin",
+    "city",
+    "observed_at",
+    "series_unknown",
 ]
 EXTERNAL_REFERENCE_ID_OFFSET = 1_000_000_000_000
 
@@ -157,7 +161,15 @@ def publish_reference_origin(
     *,
     origin: str,
 ) -> None:
-    """Replace one source partition while preserving other pipeline sources."""
+    """Replace the entire Neon snapshot or one legacy sidecar partition."""
+    from kazikmi.config import NEON_MARKET_FILE
+
+    if output.name == NEON_MARKET_FILE:
+        if origin != "neon" or frame.empty or not frame["data_origin"].eq("neon").all():
+            raise ValueError("Neon önbelleği yalnızca doğrulanmış Neon ilanlarıyla yenilenebilir")
+        with _artifact_lock(output):
+            _write_atomic(frame.drop_duplicates("reference_id", keep="last"), output)
+        return
     with _artifact_lock(output):
         if output.is_file():
             existing = pd.read_csv(output, compression="infer", low_memory=False)
@@ -187,27 +199,44 @@ def _external_damage_level(row: Mapping[str, Any]) -> int:
 
 def external_pipeline_rows_to_reference(
     rows: Iterable[Mapping[str, Any]],
+    *,
+    structured: bool = False,
 ) -> pd.DataFrame:
     """Convert the standalone kazikmi-data-pipeline database contract."""
     converted: list[dict[str, Any]] = []
     for row in rows:
         brand = normalize_vehicle_brand(row["brand"])
-        catalog = normalize_vehicle_catalog_entry(
-            brand,
-            row["model"],
-            row.get("trim"),
-            variant=row.get("variant"),
-            title=row.get("title"),
-        )
-        if catalog is None:
+        if not brand:
             continue
+        if structured:
+            # In Neon these are separate source fields. A missing model does
+            # not turn a trim into an engine, or an engine into a series.
+            series, variant, package = row.get("series"), row.get("model"), row.get("trim")
+            label = (series or "").strip().casefold()
+            if (brand.casefold() == "bmw" and label in BMW_PACKAGE_ONLY_SERIES) or (
+                brand.casefold() == "maserati" and label == "4 serisi"
+            ):
+                continue
+        else:
+            catalog = normalize_vehicle_catalog_entry(
+                brand,
+                row.get("series") or row.get("model"),
+                row.get("trim"),
+                variant=row.get("variant") or (
+                    row.get("model") if row.get("series") and row["series"] != row.get("model") else None
+                ),
+                title=row.get("title"),
+            )
+            if catalog is None:
+                continue
+            series, variant, package = catalog
         converted.append(
             {
                 "reference_id": -(EXTERNAL_REFERENCE_ID_OFFSET + int(row["id"])),
                 "brand": brand,
-                "series": catalog.series,
-                "variant": catalog.variant,
-                "package": catalog.package,
+                "series": series,
+                "variant": variant,
+                "package": package,
                 "year": int(row["year"]),
                 "km": int(row["km"]),
                 "transmission": row.get("transmission"),
@@ -232,6 +261,9 @@ def external_pipeline_rows_to_reference(
                 "match_level": "pipeline_observed",
                 "reference_period": _reference_period(row.get("seen_at")),
                 "data_origin": "data_pipeline",
+                "city": row.get("city"),
+                "series_unknown": bool(row.get("has_series") and not row.get("series")),
+                "observed_at": str(row["seen_at"])[:10] if row.get("seen_at") else None,
             }
         )
     return pd.DataFrame(converted, columns=PIPELINE_REFERENCE_COLUMNS)

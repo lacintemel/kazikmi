@@ -4,16 +4,9 @@ FastAPI application factory and configuration.
 Entry point for the API server:
     uvicorn kazikmi.api.app:app --host 0.0.0.0 --port 8000 --reload
 """
-import sys
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
-
-# Vercel, src klasörünü otomatik olarak Python import yoluna eklemeyebilir.
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-SRC_DIR = PROJECT_ROOT / "src"
-
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
 
 import structlog
 from fastapi import FastAPI
@@ -51,6 +44,18 @@ FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 async def lifespan(app: FastAPI):
     """Application lifespan: startup and shutdown hooks."""
     logger.info("app.starting", version=__version__)
+    settings = get_settings()
+    reference = settings.reference_data
+    if (reference.enabled and reference.neon_only and settings.pipeline.sync_enabled
+            and not reference.path.exists()):
+        # The website can start independently of the Expo watcher or Celery.
+        from kazikmi.processing.external_pipeline import import_pipeline_database
+        try:
+            await asyncio.to_thread(
+                import_pipeline_database, settings.pipeline.connection_kwargs(), reference.path
+            )
+        except Exception as exc:
+            logger.warning("neon.catalog_unavailable", error_type=type(exc).__name__)
     yield
     await dispose_engine()
     logger.info("app.shutdown")
