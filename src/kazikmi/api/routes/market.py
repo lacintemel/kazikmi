@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import desc, func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +29,7 @@ from kazikmi.api.schemas import (
 )
 from kazikmi.config import get_settings
 from kazikmi.db import get_session
+from kazikmi.db.market_indices import published_estimate
 from kazikmi.db.local_market import get_local_market_activity_store
 from kazikmi.ml.market_watch import (
     POPULARITY_SOURCE_NAME,
@@ -215,15 +217,24 @@ def market_quotes(
 
 
 @router.get("/market/insights")
-def market_detail(
+async def market_detail(
     symbol: str = Query(min_length=1, max_length=100),
     year: int | None = Query(default=None, ge=1970, le=2100),
 ) -> dict:
-    snapshot = _market_snapshot()
+    snapshot = await run_in_threadpool(_market_snapshot)
     matches = find_market_instruments(snapshot, [symbol])
     if len(matches) != 1:
         raise HTTPException(status_code=404, detail="Model bulunamadı")
-    return market_insights(str(get_settings().reference_data.path.resolve()), matches[0], year)
+    item = matches[0]
+    detail = await run_in_threadpool(
+        market_insights, str(get_settings().reference_data.path.resolve()), item, year
+    )
+    detail["index_estimate"] = None
+    if snapshot.neon and item.model:
+        detail["index_estimate"] = await published_estimate(
+            item.brand, item.model, year or item.reference_year, detail
+        )
+    return detail
 
 
 @router.get("/market/history", response_model=MarketHistoryResponse)

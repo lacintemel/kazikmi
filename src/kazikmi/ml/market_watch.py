@@ -81,6 +81,7 @@ class MarketInstrument:
     reference_year: int
     reference_km: int
     reference_period: str
+    last_observed: str | None = None
 
 
 @dataclass(frozen=True)
@@ -250,6 +251,7 @@ def _instrument(
         reference_year=int(round(float(scoped["year"].median()))),
         reference_km=_rounded_median(scoped["km"]),
         reference_period=reference_period,
+        last_observed=max(scoped["observed_at"].dropna().astype(str), default=None),
     )
 
 

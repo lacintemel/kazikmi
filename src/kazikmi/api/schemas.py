@@ -177,6 +177,7 @@ class MarketInstrumentResponse(BaseModel):
     reference_year: int
     reference_km: int
     reference_period: str
+    last_observed: str | None = None
 
 
 class MarketBrandGroupResponse(BaseModel):
