@@ -207,3 +207,8 @@ Mimari ayrıntılar için [docs/architecture.md](docs/architecture.md) dosyasın
 ### İsteğe bağlı STIX aktarımı
 
 `ingest_stix.py`, araç değerleme servisinden bağımsız bir Neo4j geliştirme aracıdır. Çalıştırmadan önce yerel Neo4j hesabının parolasını `NEO4J_PASSWORD` ortam değişkenine verin.
+
+## Aylık fiyat endeksi
+
+[İçe aktarma, geçmiş hata kontrolü ve yayın adımları](docs/piyasa-endeksi.md)
+Neon ilan medyanlarından ayrı tutulan aylık segment tahminlerini açıklar.
