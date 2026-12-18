@@ -41,3 +41,8 @@ where = ["src"]
 
 [tool.vercel]
 entrypoint = "src.kazikmi.api.app:app"
+
+# Keep checking our code when optional third-party packages lack type information.
+[[tool.mypy.overrides]]
+module = ["pandas.*", "sklearn.*", "catboost.*", "celery.*", "shap.*", "nodriver.*"]
+ignore_missing_imports = true
