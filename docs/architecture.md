@@ -7,12 +7,8 @@ erişmez.
 ## Aktif veri akışı
 
 ```text
-Kaynak 50K CSV ─> güvenli importer ─> reference_market.csv.gz
-                       │              └> market_history.csv.gz (dönem ekler)
-                       │
-Pipeline listings ─> kalite filtresi ─> pipeline_reference.csv.gz ─┐
-                                                                 ├─> ortak yerel katalog
-reference_market.csv.gz ─────────────────────────────────────────┘
+Neon PostgreSQL ──> salt okunur aktarım ──> data/neon_market.csv.gz
+Doğrulanmış oranlar ──> scripts.market_indices ──> ayrı segment tahmini
 
 Hedef araç formu ─> POST /reference-analysis ─> en yakın yerel emsaller
 Emsal satırları ──> POST /manual-analysis ─────> medyan + Q1/Q3 + güven
@@ -25,10 +21,8 @@ Piyasa ekranı ────> GET /market/discover ──────> bütçe al
 ## Güvenlik sınırı
 
 - Eski `POST /api/v1/analyze` yolu `410 Gone` döndürür ve ağ isteği yapmaz.
-- `ScrapeSettings.automated_access_enabled` varsayılan olarak `False` değerindedir.
-- `Scraper.fetch()` kapalı ayarda URL'yi açmadan hata verir.
-- Crawl, tek ilan scrape ve fiyat alarmı Celery görevleri kapalı ayarda `disabled`
-  sonucu döndürür.
+- Harici ilan sitelerinde oturum açan veya ilanları tarayan görev yoktur.
+- Mobil alarmlar uygulama açıkken kendi piyasa API’mizin medyanlarını kontrol eder.
 - Ürün yetenekleri endpoint'i `automated_marketplace_access=false` ve
   `price_alerts=false` bildirir; yerel artefakt hazırsa `market_watch=true`
   döndürür.
@@ -37,9 +31,9 @@ Piyasa ekranı ────> GET /market/discover ──────> bütçe al
 - Referans URL'leri yalnızca `http/https` biçiminde doğrulanır; hiçbir backend
   bileşeni tarafından alınmaz.
 
-Eski ingestion ve model eğitim bileşenleri ileride yalnızca yazılı izinli veya
-lisanslı bir veri kaynağı bulunursa yeniden değerlendirilebilmesi için kod
-tabanında pasif olarak durur.
+Neon kataloğu eski CSV dosyalarını birleştirmez. Model yılı bazında tarihli
+ilanların medyanları ile [aylık segment tahminleri](piyasa-endeksi.md) ayrı
+gösterilir. Yerel HTML ayrıştırıcısı yalnızca kendisine verilen metni işler.
 
 ## Manuel değerleme
 
@@ -93,12 +87,14 @@ src/kazikmi/
 ├── recommendation/offline_market.py # Bütçe ve segment önerileri
 ├── models/operations.py        # Analiz ve piyasa etkileşim olayları
 ├── db/local_market.py          # PostgreSQL yokken yerel olay sayacı
-├── ingestion/                  # Varsayılan olarak devre dışı eski bileşenler
+├── ingestion/                  # Yerel kayıtların ayrıştırılması
 └── queue/                      # Yerel MVP'de başlatılmayan görevler
 
 scripts/
-├── import_reference_dataset.py # Sızıntısız ve tekrarlanabilir içe aktarma
-└── benchmark_reference_model.py# Grup holdout model karşılaştırması
+├── check_database.py          # Uygulama şeması ve bağlantı kontrolü
+├── import_pipeline_database.py # Neon ilanlarını yerelde yenileme
+├── clean_market_data.py       # Ham CSV temizleme
+└── market_indices.py          # Aylık oranları doğrulama ve yayımlama
 ```
 
 ## Çalışan yerel servisler

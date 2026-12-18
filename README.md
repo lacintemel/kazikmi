@@ -54,11 +54,11 @@ Son ayın verileri eksik olabilir. Geçmiş ekranı yalnızca gerçek gözlemler
 ## Güvenli çalışma sınırı
 
 - `POST /api/v1/analyze` otomatik URL analizini `410 Gone` ile reddeder.
-- `SCRAPE_AUTOMATED_ACCESS_ENABLED=false` varsayılandır.
-- Scraper ve zamanlanmış crawler görevleri bu ayarda ağ erişimi yapmadan durur.
-- İlan sitesi kullanıcı adı, parola veya oturum çerezi kullanılmaz.
+- Sunucu ilan sayfalarını taramaz ve ilan sitelerinde oturum açmaz.
 - Referans linkleri yalnızca tarayıcıda saklanan analiz verisinin parçasıdır;
   sunucu bu adresleri açmaz.
+- Geri bildirimde harici ilan bağlantıları varsayılan olarak kapalıdır.
+  İzin verilen alan adlarını virgülle ayırarak `SCRAPE_ALLOWED_HOSTS` ile tanımlayabilirsiniz.
 - Fiyat alarmı manuel MVP'de kapalıdır.
 
 ## Neon ilanlarını yenileme
@@ -190,7 +190,7 @@ curl -X POST http://localhost:8000/api/v1/reference-analysis \
 - Kayıtlı analizler tarayıcının `localStorage` alanında tutulur.
 - PostgreSQL'de fiyat, sonuç, güven ve emsal sayısını içeren hafif bir analiz
   olayı saklanır.
-- İlan sitesi hesap bilgisi veya otomatik alınmış ilan içeriği saklanmaz.
+- Harici ilan sitelerinin hesap bilgileri ve oturum çerezleri saklanmaz.
 
 ## Kalite kontrolleri
 
@@ -203,10 +203,6 @@ node --check src/kazikmi/frontend/js/app.js
 ```
 
 Mimari ayrıntılar için [docs/architecture.md](docs/architecture.md) dosyasına bakın.
-
-### İsteğe bağlı STIX aktarımı
-
-`ingest_stix.py`, araç değerleme servisinden bağımsız bir Neo4j geliştirme aracıdır. Çalıştırmadan önce yerel Neo4j hesabının parolasını `NEO4J_PASSWORD` ortam değişkenine verin.
 
 ## Aylık fiyat endeksi
 
